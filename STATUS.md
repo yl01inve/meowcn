@@ -13,6 +13,7 @@
 | 4 | `demo/index.html`（js-dos 8.3.3 + 按鈕列） | ✅ | 6 個按鈕全部可注入按鍵 |
 | 5 | puppeteer 無頭按鈕/Framebuffer 驗證 | ✅ | 6/6 changed；`demo/docs/screenshots/` |
 | 6 | `README.md` / `STATUS.md` | ✅ | 本檔與 `README.md` |
+| 7 | 驗證步驟動畫 GIF 嵌入 README 說明章節 | ✅ | `demo/docs/screenshots/meow-demo.gif`；§9 |
 
 ## 2. 建置結果
 
@@ -205,3 +206,22 @@ demo/test/headless_test.js \
 
 證據：`demo/docs/screenshots/results-live.json` 及由 LIVE 執行重新產生的
 `demo/docs/screenshots/0N-*.raw.png` / `.page.png`。
+
+## 9. 驗證步驟動畫 GIF（README 說明章節）
+
+* 先以 LIVE 無頭測試重新擷取 7 張 `0N-*.page.png`（見 §8.2），再由
+  `demo/test/make_demo_gif.py`（Pillow）產生
+  `demo/docs/screenshots/meow-demo.gif`。
+* 規格：**7 格、每格 3000 ms、`loop=0`（無限循環）**、寬 820 px、
+  384,414 B；每格帶步驟說明橫幅（00 開機、01 打字示範：小貓中文、
+  02 Backspace、03 Enter、04 中/英切換、05 全/半形、06 Esc 清除）。
+* `README.md` 於 demo 章節後新增「## 4.3 驗證步驟說明（動畫，每格 3 秒）」，
+  內嵌 `![小貓中文系統 驗證步驟](demo/docs/screenshots/meow-demo.gif)`，
+  並逐項列出 7 個步驟的觀察重點。
+* 發佈 commit：`15bf4cdcf250c00ff3936b0ba416381b65e6bb0e`。
+* LIVE 驗證（全部通過）：
+  * `GET https://api.github.com/repos/yl01inve/meowcn/pages` →
+    `status=built`，來源 `main` / `/`（需帶 token；未帶時被 GitHub 限流回 404）。
+  * `GET .../demo/docs/screenshots/meow-demo.gif` → 200 `image/gif`，384,414 B。
+  * `GET .../README.md` → 200，內容含 `demo/docs/screenshots/meow-demo.gif`。
+  * 下載 LIVE GIF 以 PIL 斷言：7 格、每格 duration 3000 ms、`loop=0`。

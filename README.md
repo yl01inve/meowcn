@@ -1,5 +1,8 @@
 # 小貓中文系統 (Meow CN)
 
+> ▶ **線上 demo（免安裝，瀏覽器直接玩）**：<https://yl01inve.github.io/meowcn/demo/>
+> 首頁：<https://yl01inve.github.io/meowcn/>
+
 一個 16-bit DOS 的 **ET3（倚天）風格常駐中文系統（TSR）**，內建 **大千鍵盤注音輸入法**，
 以 OpenWatcom v2 編譯，並附帶一個可用瀏覽器直接玩的 **js-dos 8.3.3** demo。
 
@@ -12,6 +15,8 @@
 * 輸入法：大千注音（37 個注音符號 + 5 個聲調），**完整同音候選字表**
   （1,306 讀音 / **13,097 可選 Big5 字**，單一讀音最多 132 候選）；
   數字鍵 1–9 選字、`=` 下一頁 / `-` 上一頁，候選列顯示 `[頁/總頁]`
+* 全形標點：中文模式下按 **`` ` ``（標點前導鍵）** 再按 `, . ; : ? ! / [ ] ( ) < > { } ^ _`
+  之一，送出 Big5 全形標點 `，。、；：？！「」（）《》〈〉…—`（詳見 §5.2）
 * 系統列：中/英、全/半形、候選字、`Ctrl+Space` / `Alt+X` 提示
 * 字型：外部 `MEOW.FNT`（Big5）、`ASCII.FNT`、`SYM.FNT`（注音）；
   常駐安裝時把 Big5 一級字 preload 進記憶體，常駐後免磁碟 I/O
@@ -50,8 +55,12 @@ meowcn/
     │   ├── dos_selftest.sh  # 非常駐 -t 決定性自我測試 + 位元組斷言
     │   ├── luoshenfu_test.sh# 整篇洛神賦 902 字打字回圈測試 (PASS/FAIL)
     │   ├── luoshenfu_keys.py# 產生洛神賦的大千按鍵腳本 (含翻頁)
+    │   ├── mulan_test.sh    # 整篇木蘭詩 392 字（含全形標點）打字回圈測試
+    │   ├── mulan_keys.py    # 產生木蘭詩的大千 + 標點前導按鍵腳本
+    │   ├── qemu_freedos_test.sh # REAL FreeDOS × QEMU (TCG) 木蘭詩 + 常駐截圖驗證
     │   ├── headless_test.js # puppeteer 按鈕/Framebuffer 驗證（本機或 LIVE）
-    │   └── make_demo_gif.py # 由 9 張步驟截圖產生動畫 GIF
+    │   ├── make_demo_gif.py # 由 9 張步驟截圖產生動畫 GIF
+    │   └── texts/           # mulan.txt / mulan_big5.txt / luoshenfu*.txt
     └── docs/
         ├── evidence/        # SCR*.TXT、MEOWLOG.TSR.TXT、assert.txt、OUT.BIN …
         └── screenshots/     # 每個按鈕狀態的 PNG 截圖 + results.json + meow-demo.gif
@@ -78,8 +87,8 @@ cd meowcn
 
 | 檔案 | 大小 | SHA1 |
 |---|---|---|
-| `build/meow.exe` | 32,236 B | `450286e0773d2bf6b40156a2ff3e94b39b433c0f` |
-| `demo/meow.jsdos` | 368,224 B | `c4922e4caffeb6f60ca988d68e8076c84ce1fbe5` |
+| `build/meow.exe` | 32,508 B | `00061cbe07cea0aafab8844b846a7a557552a72f` |
+| `demo/meow.jsdos` | 368,408 B | `8de8e2ddc81c4b987bfa3574499efe9fd8e981dd` |
 | `data/ZHUYIN.TBL` | 34,038 B | `47f32714fc7bb395a1b4a95d47b2e552d2f462ac` |
 | `data/MEOW.FNT` | 447,136 B | `5187dcf47f3e3dc28177fde56ea181149f044410` |
 | `data/ASCII.FNT` | 4,096 B | `527fde1bda5b66e04e8522a7a927b39d7174331f` |
@@ -192,7 +201,7 @@ dosbox -c "mount c /tmp/meow" -c "c:" -c "MEOW.EXE -t"
 
 ---
 
-## 5. 字集、候選分頁與洛神賦
+## 5. 字集、候選分頁與全篇打字（洛神賦 / 木蘭詩）
 
 ### 5.1 可選字集：13,097 個 Big5 字
 
@@ -205,12 +214,22 @@ dosbox -c "mount c /tmp/meow" -c "c:" -c "MEOW.EXE -t"
   `zytab + 8` 開始解析。表約 34 KB，以 `_dos_allocmem()` 配置在**獨立 far 段**，
   讓 DGROUP 維持約 31 KB。
 
-### 5.2 候選分頁
+### 5.2 候選分頁與全形標點
 
 * 數字鍵 **1–9** 選目前頁候選；**`=` 下一頁**、**`-` 上一頁**。
 * 候選列右側顯示頁碼 **`[頁/總頁]`**（例：`[2/15]`）。
 * 空白鍵：聲調未定時 = 標準注音**一聲**（標記），已定聲調時選第一個。
   因此一聲字（ㄇㄠ、ㄓㄨㄥ…）為「注音鍵 + 空白(一聲) + 數字/空白(選字)」。
+* **全形標點**：中文模式下先按 **`` ` ``（標點前導鍵，ASCII `0x60`）**，
+  再按下列一鍵即送出對應 Big5 全形標點（`src/ime.c` 的 `punct_lookup()`
+  與 `demo/test/mulan_keys.py` 的 `PUNCT` 為同一對應表）：
+
+  | 鍵 | `,` | `.` | `;` | `:` | `?` | `!` | `/` | `[` | `]` | `(` | `)` | `<` | `>` | `{` | `}` | `^` | `_` |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | 字 | ，| 。| ；| ：| ？| ！| 、| 「| 」| （| ）| 《| 》| 〈| 〉| …| — |
+
+  連按兩次 `` ` `` 可取消前導；前導期間按非標點鍵會取消前導並照常處理
+  （Backspace/Enter/Esc/注音鍵/翻頁鍵行為不變）。
 
 ### 5.3 整篇洛神賦打字測試（決定性）
 
@@ -228,9 +247,32 @@ bash demo/test/luoshenfu_test.sh
 預期：`LUOSHENFU: PASS (902/902 chars exact)`；
 證據：`evidence/OUT.BIN`、`EXPECT.BIN`、`FSTATS.TXT`（`keys=3817 committed=902`）、`PAGEOUT.BIN`。
 
+### 5.4 整篇木蘭詩打字測試（含全形標點，決定性）
+
+```bash
+bash demo/test/mulan_test.sh
+```
+
+1. `demo/test/mulan_keys.py` 對 `mulan_big5.txt`（**392 字，含 62 個全形標點**）
+   逐字處理：CJK 字用大千注音 + 候選翻頁；標點用 **`` ` `` + 標點鍵**
+   （與 `ime.c` 的 `punct_lookup()` 同一對應表）。
+2. `MEOW.EXE /F KEYS.BIN OUT.BIN` 由**真正的 `ime_key()`** 逐鍵處理。
+3. 斷言 `OUT.BIN` == `mulan_big5.txt` 的 Big5 編碼（**784 bytes**，標點包含在內）；
+   並同時重跑去掉標點的 **330 CJK 字**舊路徑（`OUT330.BIN` == 660 bytes）。
+
+預期：`MULAN: PASS (full 392/392 chars exact incl. punctuation; CJK-only 330/330)`
+（本例 1,530 鍵、最大候選 index 33 / 第 4 頁）；
+證據：`evidence/mulan/{OUT,EXPECT,OUT330,EXPECT330}.BIN`、
+`evidence/mulan/{FSTATS,F330}.TXT`（`keys=1530 committed=392` / `keys=1406 committed=330`）、
+`evidence/mulan/KEYS.BIN`、`evidence/mulan/dosbox.log`。
+
 ---
 
 ## 6. 瀏覽器 js-dos Demo（真實 `C:\>` 的人類驗證按鈕列）
+
+**線上 demo（免安裝）：<https://yl01inve.github.io/meowcn/demo/>**
+
+在本機跑也一樣（替代方式）：
 
 ```bash
 cd meowcn/demo
@@ -247,6 +289,7 @@ python3 -m http.server 8000
 | **輸入：echo 小貓中文** | `echo ` + 注音符號 → 小貓中文 + `Enter` | 提示列顯示 `echo 小貓中文`，輸出「小貓中文」 |
 | **type BIG5.TXT** | `type big5.txt` + `Enter` | 輸出「小貓中文系統」 |
 | **洛神賦節錄** | `echo ` + 黃初三年余朝京師還濟洛川（含 `=` 翻頁）+ `Enter` | 輸出「黃初三年余朝京師還濟洛川」 |
+| **木蘭詩節錄** | `echo ` + 唧唧復唧唧，木蘭當戶織。（含全形標點前導鍵 `` ` ``）+ `Enter` | 輸出「唧唧復唧唧，木蘭當戶織。」 |
 | **全/半形** | `Shift+Space` | 狀態列「半形 ↔ 全形」 |
 | **Enter** | `Enter` | FreeCOM 換行、游標下移 |
 | **Backspace** | `Backspace` | 刪除游標前字元/後退 |
@@ -343,13 +386,36 @@ NODE_PATH=/path/to/node_modules node demo/test/headless_test.js
 ```
 
 會起本機靜態伺服器、開無頭 Chrome、等待 `ci-ready` 與 DOS 開機完成，
-逐一按下 8 個按鈕，並用 `ci.screenshot()` 的 FNV-1a hash 斷言畫面改變。
+逐一按下 9 個按鈕，並用 `ci.screenshot()` 的 FNV-1a hash 斷言畫面改變。
 設定 `MEOW_DEMO_URL=https://yl01inve.github.io/meowcn/demo/` 則改驅動 LIVE 頁面
-（結果寫入 `demo/docs/screenshots/results-live.json`）。本機 8/8、LIVE 8/8 皆改變 framebuffer。
+（結果寫入 `demo/docs/screenshots/results-live.json`）。本任務本機重跑為 **9/9**
+（新增木蘭詩按鈕；`results.json` 內含 `09-mulan`）。
 
-### 7.4 整篇洛神賦
+### 7.4 整篇洛神賦 / 木蘭詩
 
-見 §5.3；`bash demo/test/luoshenfu_test.sh`。
+見 §5.3、§5.4；`bash demo/test/luoshenfu_test.sh`、`bash demo/test/mulan_test.sh`。
+
+### 7.5 REAL FreeDOS 於 QEMU（TCG）+ 常駐螢幕截圖
+
+```bash
+bash demo/test/qemu_freedos_test.sh     # exit 0
+```
+
+不用 DOSBox，而把 `/home/max/probesite/v86d/freedos.img` **複製**成
+`/tmp/meow-qemu/fdboot.img`（母片永不修改），以 `qemu-system-i386 -accel tcg`
+（本機無 `/dev/kvm`）開機，資料放第二張軟碟 `B:`。兩個測試：
+
+* **Test A**：`MEOW.EXE /F KEYS.BIN OUT.BIN` 把整篇木蘭詩（392 字，含 62 個
+  全形標點）經真正的 `ime_key()` 送出，`OUT.BIN` 必須與 `mulan_big5.txt` 的
+  Big5 編碼 **784 bytes 完全相同** → `QEMU-FREEDOS MULAN: PASS`。
+* **Test B**：`MEOW.EXE /A` 常駐安裝後執行真實 `COMMAND.COM`；自動示範按 F11
+  快照 `SCR1.TXT`，並用 QEMU monitor `screendump` 抓真正的 VGA framebuffer。
+  `SCR1.TXT` 必須含 Big5 `A4 70 BF DF A4 A4 A4 E5`（小貓中文）
+  → `QEMU-FREEDOS RESIDENT: PASS`。
+
+證據：`demo/docs/evidence/qemu/`（`OUT.BIN`、`EXPECT.BIN`、`PASS.txt`、
+`SCR1.TXT`、`scr.ppm`／`scr.png`）。注意 FreeDOS 由 `A:` 開機、常駐提示列為
+真實的 `B:\>`（本機無硬碟，故不是 `C:\>`）；TCG 較慢，QEMU 由 monitor socket `quit`。
 
 ---
 

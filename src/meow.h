@@ -88,6 +88,7 @@ typedef struct {
     unsigned short pre[8];    /* preedit (symbol/tone codes)*/
     int npre;                 /* 0..8                        */
     int tone;                 /* 0=none, 1..5                */
+    int punct;                /* 標點前導鍵已按下 (0/1)       */
     unsigned short cand[IME_PAGE]; /* 本頁候選 (Big5 codes)  */
     int ncand;                /* 本頁候選數 (0..9)           */
     int ntotal;               /* 符合的候選總數              */

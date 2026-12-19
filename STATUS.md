@@ -402,3 +402,135 @@ bundle 新增 `mnt/BIG5.TXT`（小貓中文系統）供 `type` 按鈕；`build.s
 
 * LIVE 與本機截圖在瀏覽器記錄時間戳等像素上略有差異，GIF 因此可能數 KB 不同。
 * 真實硬體 / MS-DOS 的 FreeCOM 行為、以及解除常駐（unload）仍未實作。
+
+## 13. 全形標點輸入與整篇木蘭詩（含標點）打字驗證
+
+**目標**：修正稽核發現的「Result 2」——ET3 常駐 TSR 已能打完整篇木蘭詩的 330
+個 CJK 字，但無法輸入 Big5 全形標點，因此整首詩（含標點）無法 round-trip。
+
+### 13.1 全形標點綁定（`src/ime.c`、`src/meow.h`）
+
+* `ime_t` 新增 `int punct`；`ime_reset()` 會清除。
+* 中文模式下按 **`` ` ``（ASCII `0x60`，標點前導鍵）** 切換/取消前導狀態；
+  前導期間下一個鍵若在 `punct_lookup()` 表中，即送出對應 Big5 全形標點；
+  否則取消前導並照常處理（Backspace / Enter / Esc / 注音鍵 / `=` `-` 翻頁）。
+* 對應表（`punct_lookup()` 與 `demo/test/mulan_keys.py` 的 `PUNCT` 相同）：
+
+  `,`→，`A141`　`.`→。`A143`　`;`→；`A146`　`:`→：`A147`　`?`→？`A148`　`!`→！`A149`
+  `/`→、`A142`　`[`→「`A175`　`]`→」`A176`　`(`→（`A15D`　`)`→）`A15E`
+  `<`→《`A16D`　`>`→》`A16E`　`{`→〈`A171`　`}`→〉`A172`　`^`→…`A14B`　`_`→—`A158`
+
+* 為何不用 Ctrl/Shift：`/F` 檔驅動路徑以 `ime_key(im, kb, 0, 0, 0)` 餵鍵，
+  帶不到修飾鍵；且 `, . ; - /` 本身是 大千注音符號鍵。前導鍵是 bare key，
+  因此**常駐 TSR（`tsr_ime_key`→`ime_key`）與 `/F` 測試路徑共用同一段邏輯**，
+  不需要修改任何驅動器或攔截鍵。
+
+### 13.2 整篇木蘭詩測試（決定性）
+
+指令：`bash demo/test/mulan_test.sh` → **PASS**。
+
+* 新增 `demo/test/texts/mulan.txt`（原文，7 行含換行）與
+  `demo/test/texts/mulan_big5.txt`（單行，**392 字 / 784 Big5 bytes**，含 62 個標點）。
+* `demo/test/mulan_keys.py` 逐字產生按鍵：CJK 用 pypinyin→大千鍵+候選翻頁，
+  標點用 `` ` `` + `PUNCT` 鍵。本例 **1,530 鍵**，最大候選 index 33 / 第 4 頁。
+* `MEOW.EXE /F KEYS.BIN OUT.BIN` → `keys=1530 committed=392`；
+  `OUT.BIN` == `EXPECT.BIN`（784 B）**逐位元組相等（標點在內）**。
+* 同時重跑去掉標點的 **330 CJK 字**舊路徑：`KEYS330.BIN`（1,406 鍵，無標點）
+  → `OUT330.BIN` == `EXPECT330.BIN`（660 B），確保舊行為不變。
+
+輸出：`MULAN: PASS (full 392/392 chars exact incl. punctuation; CJK-only 330/330)`。
+
+證據（`demo/docs/evidence/mulan/`）：`OUT.BIN`、`EXPECT.BIN`、`OUT330.BIN`、
+`EXPECT330.BIN`、`FSTATS.TXT`（`keys=1530 committed=392`）、`F330.TXT`
+（`keys=1406 committed=330`）、`KEYS.BIN`、`dosbox.log`。
+
+### 13.3 回歸
+
+* `bash demo/test/luoshenfu_test.sh` → `LUOSHENFU: PASS (902/902 chars exact)`
+  （`keys=3817 committed=902`、paging demo `U4=2` → `abb3` OK）。
+* `bash demo/test/dos_resident_test.sh` → `RESIDENT A-E: PASS`、
+  `glyph-match: ALL-MATCH`（8/8 格 256/256 = 100%）。
+
+### 13.4 demo 按鈕（可選）與無頭驗證
+
+* `demo/index.html` 新增 **「木蘭詩節錄」**，對真實 `C:\>` 注入 `echo ` +
+  `唧唧復唧唧，木蘭當戶織。`（全形標點使用 `` ` `` 前導），不影響既有按鈕。
+* `demo/test/headless_test.js` 新增 `09-mulan` 步驟；本機 puppeteer 重跑：
+  **9/9 按鈕都改變 framebuffer**（結果寫入 `demo/docs/screenshots/results.json`，
+  截圖 `demo/docs/screenshots/09-mulan.{raw,page}.png`）。
+
+### 13.5 建置與變更檔案
+
+* `bash build.sh`：`build/meow.exe` **32,508 B**
+  `sha1=00061cbe07cea0aafab8844b846a7a557552a72f`；
+  `demo/meow.jsdos` **368,408 B** `sha1=8de8e2ddc81c4b987bfa3574499efe9fd8e981dd`。
+* 變更：`src/ime.c`、`src/meow.h`、`demo/index.html`、`demo/test/headless_test.js`、
+  `README.md`、`STATUS.md`；新增 `demo/test/mulan_test.sh`、`demo/test/mulan_keys.py`、
+  `demo/test/texts/mulan.txt`、`demo/test/texts/mulan_big5.txt`。
+
+### 13.6 未解 / 限制
+
+* 常駐 TSR 的全形標點沿用同一 `punct_lookup()`，按鍵在真實鍵盤上會經 `INT16`
+  進入 `ime_key`；但本任務的逐位元組證明走 `/F` 路徑（共用 `ime_key`），未另在
+  真實 `COMMAND.COM` 提示列逐字送出整首詩。
+* 全形標點前導為 bare `` ` ``；此鍵在中文模式原本未被 大千 使用，故不影響注音，
+  但會消耗原本會交給 DOS 的 `` ` ``。
+
+---
+
+## 14. REAL FreeDOS × QEMU（TCG）驗證
+
+以真正的 FreeDOS 核心（`/home/max/probesite/v86d/freedos.img`，一律先複製、永不改母片）
+在 `qemu-system-i386 -accel tcg`（本機無 `/dev/kvm`）下驗證，完全不使用 DOSBox。
+
+```bash
+bash demo/test/qemu_freedos_test.sh     # exit 0
+```
+
+| 測試 | 內容 | 結果 |
+|---|---|---|
+| A | 整篇木蘭詩 392 字（含 62 個全形標點）經 `MEOW.EXE /F` → `ime_key()` | ✅ `OUT.BIN` == Big5 **784 B** 完全相同 |
+| B | 常駐 TSR + 真實 `COMMAND.COM`、F11 快照 `SCR1.TXT` + QEMU `screendump` | ✅ `SCR1.TXT` 含 `A470 BFDF A4A4 A4E5`（小貓中文） |
+
+* Test A 印出 `QEMU-FREEDOS MULAN: PASS (392/392 chars, 784 bytes exact)`；
+  `OUT.BIN` == `EXPECT.BIN`，sha1 `bd9b997dae8c2c36868d95d85de572101281dfa0`。
+* Test B 印出 `QEMU-FREEDOS RESIDENT: PASS (SCR1.TXT contains 小貓中文)`；
+  `SCR1.TXT` 快照列 `B:\>type BIG5.TXT` → `小貓中文系統`。`scr.png` 為 640×480
+  真實 framebuffer，可見 `B:\>` 提示列與系統列 `小貓中文 英數 半形`。
+* 證據：`demo/docs/evidence/qemu/`（`OUT.BIN`、`EXPECT.BIN`、`PASS.txt`、
+  `SCR1.TXT`、`scr.ppm`、`scr.png`、`qemu_a.log`、`qemu_b.log`）。
+
+### 14.1 未解 / 限制
+
+* TCG 較慢（開機至完成約 15 秒）；QEMU 由 monitor unix socket `quit` 乾淨結束。
+* FreeDOS 由軟碟 `A:` 開機，本機沒有硬碟，故常駐提示列是**真實的 `B:\>`**（非 `C:\>`）。
+* Test B 第二張軟碟用 2.88 MB，避免 guest 端自動示範的 `SCR*.PPM`（各約 865 KB）
+  寫滿磁碟；但本測試一看到 `SCR1.TXT`（在 PPM 之前寫入）就截圖並結束，
+  證據以 QEMU `screendump` 的 `scr.ppm`/`scr.png` 為準。
+* 木蘭詩的逐位元組證明走 `/F` 路徑（與常駐 `ime_key()` 共用同一輸入法核心）。
+
+---
+
+## 15. Publish pass（README demo 連結 + 同步 + LIVE 檢查）
+
+把本機最新工作（木蘭詩／標點、QEMU 證據、9 格截圖）同步進 `meowcn-publish`，
+並在 README 開頭與 §6 補上可點的線上 demo 連結。
+
+* 線上 demo：<https://yl01inve.github.io/meowcn/demo/>　首頁：<https://yl01inve.github.io/meowcn/>
+* README 開頭新增：`> ▶ **線上 demo（免安裝，瀏覽器直接玩）**：<https://yl01inve.github.io/meowcn/demo/>`
+* 本次發佈 commit：`（推送後回填）`
+* 同步內容：`README.md`、`STATUS.md`、`src/`（`ime.c` 標點 + `meow.h`）、`data/`、
+  `build/meow.exe`、`build.sh`、`Makefile`；`demo/index.html`、`demo/meow.jsdos`、
+  `demo/bundle/`；`demo/test/{qemu_freedos_test.sh,mulan_test.sh,mulan_keys.py,headless_test.js,texts/}`；
+  `demo/docs/evidence/{mulan,qemu}/`、`demo/docs/screenshots/`（含 `09-mulan.*`、`results.json`）。
+* `.gitignore` 新增 `!demo/docs/evidence/qemu/*.png`（追蹤 QEMU `scr.png`，仍忽略 `*.ppm`）。
+* LIVE 檢查（推送後執行）：
+
+| URL | HTTP |
+|---|---|
+| <https://yl01inve.github.io/meowcn/> | `（回填）` |
+| <https://yl01inve.github.io/meowcn/README.md> 含 demo URL | `（回填）` |
+| <https://yl01inve.github.io/meowcn/demo/> | `（回填）` |
+| <https://yl01inve.github.io/meowcn/demo/meow.jsdos> | `（回填）` |
+
+* LIVE 無頭按鈕測試（`MEOW_DEMO_URL=... headless_test.js`）：`（回填）`。

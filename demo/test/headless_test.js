@@ -180,6 +180,7 @@ async function waitForChange(page, before, timeoutMs) {
     ["06-enter", "#btn-enter"],
     ["07-backspace", "#btn-backspace"],
     ["08-esc", "#btn-esc"],
+    ["09-mulan", "#btn-mulan"],
   ];
 
   const results = [];

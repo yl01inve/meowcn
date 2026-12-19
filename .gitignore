@@ -17,3 +17,4 @@ pv.err
 *.png
 # ...but keep the demo evidence screenshots
 !demo/docs/screenshots/*.png
+!demo/docs/evidence/qemu/*.png

@@ -64,6 +64,7 @@ void ime_reset(ime_t *im)
 {
     im->npre = 0;
     im->tone = 0;
+    im->punct = 0;
     im->ncand = 0;
     im->ntotal = 0;
     im->page = 0;
@@ -131,6 +132,35 @@ int ime_preedit_cells(ime_t *im, unsigned short *out)
     return n;
 }
 
+/* 全形標點：先按 ` (標點前導鍵) 再按下列鍵。回傳 Big5 儲存格碼，
+ * 0 = 非標點鍵。對應表與 demo/test/mulan_keys.py 的 PUNCT 完全一致。
+ *   , ，   . 。   ; ；   : ：   ? ？   ! ！   / 、
+ *   [ 「   ] 」   ( （   ) ）   < 《   > 》
+ *   { 〈   } 〉   ^ …   _ —                                     */
+static unsigned short punct_lookup(int ascii)
+{
+    switch (ascii) {
+    case ',': return 0xA141;   /* ， */
+    case '.': return 0xA143;   /* 。 */
+    case ';': return 0xA146;   /* ； */
+    case ':': return 0xA147;   /* ： */
+    case '?': return 0xA148;   /* ？ */
+    case '!': return 0xA149;   /* ！ */
+    case '/': return 0xA142;   /* 、 */
+    case '[': return 0xA175;   /* 「 */
+    case ']': return 0xA176;   /* 」 */
+    case '(': return 0xA15D;   /* （ */
+    case ')': return 0xA15E;   /* ） */
+    case '<': return 0xA16D;   /* 《 */
+    case '>': return 0xA16E;   /* 》 */
+    case '{': return 0xA171;   /* 〈 */
+    case '}': return 0xA172;   /* 〉 */
+    case '^': return 0xA14B;   /* … */
+    case '_': return 0xA158;   /* — */
+    default:  return 0;
+    }
+}
+
 unsigned short ime_key(ime_t *im, int ascii, int scan, int ctrl, int alt)
 {
     int v;
@@ -148,6 +178,19 @@ unsigned short ime_key(ime_t *im, int ascii, int scan, int ctrl, int alt)
         return IME_UNHANDLED;
     }
     /* 中文 */
+    if (ascii == '`') {                     /* 標點前導鍵: 切換全形標點 */
+        im->punct = !im->punct;
+        return 0;
+    }
+    if (im->punct) {
+        unsigned short pc = punct_lookup(ascii);
+        im->punct = 0;
+        if (pc) {
+            ime_reset(im);                  /* 丟棄任何 preedit 後送出標點 */
+            return pc;
+        }
+        /* 非標點鍵: 取消前導後照常處理 */
+    }
     if (ascii == 8) {                       /* Backspace: 刪除 preedit */
         if (im->npre > 0) im->npre--;
         else if (im->tone) im->tone = 0;

@@ -51,6 +51,7 @@
     <button id="btn-echo"       data-key="echo">輸入：echo 小貓中文<span class="k">注音 + Enter</span></button>
     <button id="btn-big5"       data-key="type">type BIG5.TXT<span class="k">顯示 小貓中文系統</span></button>
     <button id="btn-luoshen"    data-key="luoshen">洛神賦節錄<span class="k">echo 黃初三年余朝京師…</span></button>
+    <button id="btn-mulan"      data-key="mulan">木蘭詩節錄<span class="k">唧唧復唧唧，木蘭當戶織。</span></button>
     <button id="btn-fullhalf"   data-key="Shift+Space">全/半形<span class="k">Shift+Space</span></button>
     <button id="btn-enter"      data-key="Enter">Enter<span class="k">換行</span></button>
     <button id="btn-backspace"  data-key="Backspace">Backspace<span class="k">倒退</span></button>
@@ -204,11 +205,27 @@ async function typeLuoshenExcerpt() {
   log("完成：畫面應出現「黃初三年余朝京師還濟洛川」");
 }
 
+/* 在真實提示列輸入 echo + 木蘭詩首句（唧唧復唧唧，木蘭當戶織。），
+ * 示範全形標點前導鍵 ` + ,/.（見 src/ime.c punct_lookup）。 */
+const MULAN_KEYS = "RU 4RU 4ZJ4=4RU 4RU 4`,AJ41X06=22; 1CJ425 =9`.";
+async function typeMulanExcerpt() {
+  const ci = getCi(); if (!ci) return;
+  await setZh(ci, false);
+  log("木蘭詩節錄：echo 唧唧復唧唧，木蘭當戶織。（全形標點）…");
+  await typeAscii("echo ");
+  await setZh(ci, true);
+  for (const ch of MULAN_KEYS) await tap(ci, keyCodeFor(ch), 120);
+  await setZh(ci, false);
+  await tap(ci, KEY.ENTER);
+  log("完成：畫面應出現「唧唧復唧唧，木蘭當戶織。」");
+}
+
 const handlers = {
   "btn-toggle":    async (ci) => { log("中/英 切換 (Ctrl+Space)"); await toggleZh(ci); },
   "btn-echo":      async ()   => { await typeEchoSmallCat(); },
   "btn-big5":      async ()   => { await typeBig5File(); },
   "btn-luoshen":   async ()   => { await typeLuoshenExcerpt(); },
+  "btn-mulan":     async ()   => { await typeMulanExcerpt(); },
   "btn-fullhalf":  async (ci) => { log("全/半形 (Shift+Space)"); await chord(ci, KEY.SHIFT, KEY.SPACE); },
   "btn-enter":     async (ci) => { log("Enter"); await tap(ci, KEY.ENTER); },
   "btn-backspace": async (ci) => { log("Backspace"); await tap(ci, KEY.BACKSPACE); },
@@ -255,7 +272,7 @@ props.setAutoStart(true);
 
 /* expose for the headless test */
 window.meow = { KEY, tap, chord, setZh, typeAscii, typeEchoSmallCat, typeBig5File,
-                typeLuoshenExcerpt, log, isBusy: () => busy };
+                typeLuoshenExcerpt, typeMulanExcerpt, log, isBusy: () => busy };
 </script>
 </body>
 </html>

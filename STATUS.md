@@ -580,3 +580,38 @@ bash demo/test/qemu_freedos_test.sh     # exit 0
 * `bash demo/test/qemu_freedos_test.sh`：FreeDOS×QEMU MULAN 與常駐截圖皆 PASS。
 * 證據：`demo/docs/evidence/mem/`（`MEMLOG.xms-on.TXT`、`MEMLOG.xms-off.TXT`、
   `SCR2.PPM`）；`build/meow.exe` sha1 `098b82398e9042bf7388bbc297b2722f5171a7ab`。
+
+---
+
+## 17. Publish pass：XMS 字型同步 + LIVE 檢查
+
+把 §16 的 XMS 字型工作同步進 `meowcn-publish`（保留 publish-only `index.html`、
+`.nojekyll`、`.gitignore` 的 `!demo/docs/evidence/qemu/*.png` 白名單），推送 main 後
+刷新 LIVE 證據。
+
+* 本次發佈 commit：`bc802581e919416d2e9539569479c34feaa26b08`（main，已推送；
+  remote 事後還原為乾淨的 `https://github.com/yl01inve/meowcn.git`）。
+* 同步內容：`Makefile`、`README.md`（新增 §3.4.1 / §3.6 / §7.6，並註明 `xms=true`）、
+  `STATUS.md`、`src/{font.c,tsr.c,ime.c,meow.c,meow.h}`、`build/meow.exe`、
+  `demo/meow.jsdos`、`demo/bundle/`；新增 `demo/test/mem_test.sh`、
+  `demo/docs/evidence/mem/`（`MEMLOG.xms-on.TXT`、`MEMLOG.xms-off.TXT`、`SCR*.TXT`、
+  `dosbox.mem-off.log`）。
+* 建置：`build/meow.exe` 34,396 B sha1 `098b82398e9042bf7388bbc297b2722f5171a7ab`；
+  `demo/meow.jsdos` 369,598 B sha1 `41ee3b6a47369e63da66231a90b76eff434d3bc3`。
+
+### 17.1 LIVE 檢查（推送後執行，全部 200）
+
+| URL | 結果 |
+|---|---|
+| <https://yl01inve.github.io/meowcn/> | `HTTP/2 200` |
+| <https://yl01inve.github.io/meowcn/README.md> | `200`；含 `XMS`（17 行）、demo URL、`mem_test.sh`（5 處）、`127 KB`、`xms=true` |
+| <https://yl01inve.github.io/meowcn/demo/> | `HTTP/2 200` |
+| <https://yl01inve.github.io/meowcn/demo/meow.jsdos> | `HTTP/2 200` |
+
+* Pages 部署：最新 `github-pages` deployment 為 commit `bc80258`，狀態 `success`
+  （`2026-12-19T23:47:20Z`）；live `README.md` 已可見 §3.4.1 / §3.6 / §7.6 XMS 段落。
+* LIVE 無頭按鈕測試（`MEOW_DEMO_URL=https://yl01inve.github.io/meowcn/demo/`
+  `node demo/test/headless_test.js`）：`ci-ready` OK、**9/9 按鈕都改變 framebuffer**
+  （含 `09-mulan` 木蘭詩）；`results-live.json` 維持 `passed=9 total=9`，
+  並刷新 `demo/docs/screenshots/0N-*.page.png`。
+

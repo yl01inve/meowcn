@@ -1,7 +1,7 @@
 {
   "url": "https://yl01inve.github.io/meowcn/demo/index.html",
-  "passed": 8,
-  "total": 8,
+  "passed": 9,
+  "total": 9,
   "results": [
     {
       "name": "01-type-echo",
@@ -58,6 +58,13 @@
       "changed": true,
       "hashBefore": 978496102,
       "hashAfter": 3530083683
+    },
+    {
+      "name": "09-mulan",
+      "selector": "#btn-mulan",
+      "changed": true,
+      "hashBefore": 3530083683,
+      "hashAfter": 1750795678
     }
   ]
 }

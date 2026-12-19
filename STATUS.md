@@ -518,7 +518,7 @@ bash demo/test/qemu_freedos_test.sh     # exit 0
 
 * 線上 demo：<https://yl01inve.github.io/meowcn/demo/>　首頁：<https://yl01inve.github.io/meowcn/>
 * README 開頭新增：`> ▶ **線上 demo（免安裝，瀏覽器直接玩）**：<https://yl01inve.github.io/meowcn/demo/>`
-* 本次發佈 commit：`（推送後回填）`
+* 本次發佈 commit：`1d0d051c4c3c850843149c135f2012f57758e237`（main；後續再補本節 LIVE 證據刷新）
 * 同步內容：`README.md`、`STATUS.md`、`src/`（`ime.c` 標點 + `meow.h`）、`data/`、
   `build/meow.exe`、`build.sh`、`Makefile`；`demo/index.html`、`demo/meow.jsdos`、
   `demo/bundle/`；`demo/test/{qemu_freedos_test.sh,mulan_test.sh,mulan_keys.py,headless_test.js,texts/}`；
@@ -528,9 +528,13 @@ bash demo/test/qemu_freedos_test.sh     # exit 0
 
 | URL | HTTP |
 |---|---|
-| <https://yl01inve.github.io/meowcn/> | `（回填）` |
-| <https://yl01inve.github.io/meowcn/README.md> 含 demo URL | `（回填）` |
-| <https://yl01inve.github.io/meowcn/demo/> | `（回填）` |
-| <https://yl01inve.github.io/meowcn/demo/meow.jsdos> | `（回填）` |
+| <https://yl01inve.github.io/meowcn/> | `200` |
+| <https://yl01inve.github.io/meowcn/README.md> 含 demo URL | `200`（頂部 `▶ 線上 demo…` 已出現） |
+| <https://yl01inve.github.io/meowcn/demo/> | `200` |
+| <https://yl01inve.github.io/meowcn/demo/meow.jsdos> | `200` |
+| <https://yl01inve.github.io/meowcn/demo/docs/evidence/qemu/scr.png> | `200` |
 
-* LIVE 無頭按鈕測試（`MEOW_DEMO_URL=... headless_test.js`）：`（回填）`。
+* Pages build：`built`（commit `1d0d051`，約 26.4 s）。
+* LIVE 無頭按鈕測試（`MEOW_DEMO_URL=https://yl01inve.github.io/meowcn/demo/ headless_test.js`）：
+  `ci-ready` OK、**9/9 按鈕都改變 framebuffer**，木蘭詩按鈕（`09-mulan`）亦通過；
+  結果與 LIVE 截圖寫回 `demo/docs/screenshots/results-live.json` 及 `0N-*.page.png`。

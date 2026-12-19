@@ -20,6 +20,7 @@
 #include <fcntl.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdarg.h>
 
 /* ---- 常駐全域 ---------------------------------------------------------- */
 static void (__interrupt __far *old10)(void);
@@ -119,6 +120,34 @@ static void log_flush(void)
         nested_io = 0;
         loglen = 0;
     }
+}
+
+/* ---- 安裝期記憶體記錄 (MEMLOG.TXT，驗證字型是否進 XMS) ----------------- */
+static int memlog_fd = -1;
+
+static void memlog_open(void)
+{
+    memlog_fd = open("MEMLOG.TXT",
+                     O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0);
+}
+
+static void memlog_close(void)
+{
+    if (memlog_fd >= 0) { close(memlog_fd); memlog_fd = -1; }
+}
+
+static void memlogf(const char *fmt, ...)
+{
+    char buf[160];
+    va_list ap;
+    int n;
+    if (memlog_fd < 0)
+        return;
+    va_start(ap, fmt);
+    n = vsprintf(buf, fmt, ap);
+    va_end(ap);
+    if (n > 0 && n < (int)sizeof buf)
+        write(memlog_fd, buf, n);
 }
 
 /* ---- 已確定輸入位元組佇列 --------------------------------------------- */
@@ -545,6 +574,10 @@ int tsr_install(int demo)
 {
     union REGS r;
     int rc;
+    int xms_present;
+    unsigned mode, xms_handle, conv_paras;
+    unsigned long fbytes;
+    unsigned free_before, free_after_font, free_after_tbl;
 
     setvbuf(stdout, NULL, _IONBF, 0);
 
@@ -561,18 +594,43 @@ int tsr_install(int demo)
         printf("MEOW: cannot open font files (rc=%d)\n", rc);
         return 2;
     }
+
+    /* 記憶體記錄：XMS 偵測須在裝中斷向量前 (DS==DGROUP) */
+    xms_present = font_xms_init();
+    memlog_open();
+    free_before = largest_free_kb();
+    memlogf("freeCnvKB_before=%u\n", free_before);
+    memlogf("xms_present=%d xms_freeKB=%u\n",
+            xms_present, font_xms_free_kb());
+
     /* 先載入 Big5 一級字到常駐記憶體，常駐後不必再碰磁碟 */
     rc = font_preload((long)(0xC6 - BIG5_LEAD_MIN + 1) * BIG5_LOW_COUNT * CJK_GLYPH_BYTES);
     font_close();
     if (rc != 0) {
         printf("MEOW: font preload failed (rc=%d)\n", rc);
+        memlog_close();
         return 2;
     }
+    font_meminfo(&mode, &fbytes, &xms_handle, &conv_paras);
+    free_after_font = largest_free_kb();
+    memlogf("font_mode=%s xms_handle=%x font_bytes=%lu\n",
+            mode == 2 ? "XMS" : mode == 1 ? "CONV" : "none",
+            xms_handle, fbytes);
+    memlogf("freeCnvKB_after_font=%u\n", free_after_font);
+
     rc = ime_load("ZHUYIN.TBL");
     if (rc != 0) {
         printf("MEOW: cannot open ZHUYIN.TBL (rc=%d)\n", rc);
+        memlog_close();
         return 3;
     }
+    free_after_tbl = largest_free_kb();
+    memlogf("zytab_paras=%u\n", ime_tbl_paras());
+    memlogf("freeCnvKB_after_tbl=%u\n", free_after_tbl);
+    memlogf("blockParas=%u\n", my_block_paras());
+    memlogf("conv_font_paras=%u\n",
+            (mode == 1) ? (unsigned)conv_paras : 0);
+    memlog_close();
     ime_init(&im);
 
     video_init();

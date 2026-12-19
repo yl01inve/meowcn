@@ -19,7 +19,8 @@
   之一，送出 Big5 全形標點 `，。、；：？！「」（）《》〈〉…—`（詳見 §5.2）
 * 系統列：中/英、全/半形、候選字、`Ctrl+Space` / `Alt+X` 提示
 * 字型：外部 `MEOW.FNT`（Big5）、`ASCII.FNT`、`SYM.FNT`（注音）；
-  常駐安裝時把 Big5 一級字 preload 進記憶體，常駐後免磁碟 I/O
+  常駐安裝時把 Big5 一級字 preload 進記憶體──**優先放入 XMS（HIMEM）EMB**，
+  無 XMS 時才退回傳統記憶體，常駐後免磁碟 I/O
 * 測試模式：`MEOW.EXE -t` 自動打字並輸出畫面文字格（`DEMO.TXT`）與 PPM 快照；
   `MEOW.EXE /F KEYS.BIN OUT.BIN` 把按鍵腳本經由真正的 `ime_key()` 產生 Big5 位元組
 
@@ -36,7 +37,7 @@ meowcn/
 │   ├── tsr.c                # 常駐核心：攔截 INT 21/10/16/08/2F
 │   ├── video.c              # mode 12h (640x480x16)
 │   ├── screen.c             # 虛擬文字主控台 + Big5 lead 狀態 + dirty-row 重繪
-│   ├── font.c               # 外部字型 + 常駐 preload
+│   ├── font.c               # 外部字型 + XMS/傳統 常駐 preload
 │   ├── ime.c                # 大千注音 + 候選分頁
 │   └── meow.h dachen.h labels.h meowdata.h
 ├── data/
@@ -115,7 +116,9 @@ dosbox -c "mount c /tmp/meow" -c "c:" \
 `MEOW.EXE`（可加 `/A` 要求自動示範）會：
 
 1. 開啟 `MEOW.FNT` / `ASCII.FNT` / `SYM.FNT` 與 `ZHUYIN.TBL`，把 Big5 一級字
-   preload 進常駐記憶體；
+   preload 進常駐記憶體：若偵測到 XMS（HIMEM）就以 `INT 2Fh AX=4310h` 取得
+   驅動入口、`AH=09h` 配置 187 KB EMB，再用 `AH=0Bh` 把字型搬進延伸記憶體；
+   若沒有 XMS 則退回原本的 `_dos_allocmem()` 傳統記憶體路徑；
 2. 進入 mode 12h 並裝上中斷向量（最後才裝 INT 21h），印出
    `Meow CN resident (ET3-style TSR).`；
 3. 呼叫 `_dos_keep(0, my_block_paras())`，把程式留在記憶體、把控制權交回 DOS。
@@ -159,8 +162,24 @@ FreeCOM 的行編輯器便收到**真實 Big5 位元組**，同時 `tsr_log_byte
 OpenWatcom 大記憶體模型預設假設 `SS == DS`，會用 `ss:` 存取 DGROUP。中斷處理常式
 執行在**被中斷行程的堆疊**上，若以 `ss:` 定址常駐全域，就會讀寫錯記憶體而遺失常駐狀態。
 因此 `build.sh` / `Makefile` 對每個模組都加 **`-zu`**。常駐以 `_dos_keep()` 結束；
-`MEOW.EXE -t` 實測程式區塊為 **5,889 paragraphs**（`evidence/MEOWLOG.TXT` 的 `blockParas`），
-另以 `_dos_allocmem()` 保留約 **186 KB**（11,932 paragraphs）的 Big5 一級字 far 段。
+`MEOW.EXE -t` 實測程式區塊為 **5,889 paragraphs**（`evidence/MEOWLOG.TXT` 的 `blockParas`）。
+
+### 3.4.1 字型放哪裡：XMS 優先、傳統記憶體後備
+
+Big5 一級字（190,912 bytes）是常駐程式中最大的一塊。安裝時 `font_preload()`：
+
+* **有 XMS（HIMEM/XMS 驅動）**：以 `INT 2Fh AX=4300h`/`4310h` 偵測並取得 far 入口，
+  `AH=09h` 配置 `ceil(190912/1024)=187` KB EMB（handle 存起），再用 `AH=0Bh`
+  （16-byte move 結構，conventional 來源用 handle 0 + 32-bit 實體位址）分塊搬入。
+  繪字時 `font_glyph()` 用 `AH=0Bh` 抓 32 bytes 回小緩衝區再 `memcpy`。
+  常駐**傳統記憶體**因此只剩 keep block + `ZHUYIN.TBL`（約 **127 KB**）。
+* **無 XMS**：完全沿用原本的 `_dos_allocmem()`（11,932 paragraphs，約 186 KB）
+  傳統記憶體路徑，不做任何改變（不會退步）。
+
+安裝時會寫 `MEMLOG.TXT` 記錄 `freeCnvKB_before` / `xms_present` / `font_mode`
+（`XMS`/`CONV`）/ `conv_font_paras` 等，供 `demo/test/mem_test.sh` 斷言。
+XMS 偵測在裝中斷向量前完成（此時 `DS==DGROUP`），並以 `#pragma aux` 呼叫 XMS
+驅動（far call + 暫存器介面），不需額外 `.asm` 模組。
 
 ### 3.5 A–E 驗證（`demo/test/dos_resident_test.sh`）
 
@@ -180,6 +199,30 @@ OpenWatcom 大記憶體模型預設假設 `SS == DS`，會用 `ss:` 存取 DGROU
 ```bash
 bash demo/test/dos_resident_test.sh
 ```
+
+執行結果：`RESIDENT A-E: PASS`、`glyph-match: ALL-MATCH`（8/8 格 256/256 = 100%）。
+
+### 3.6 記憶體足跡驗證（`demo/test/mem_test.sh`）
+
+```bash
+bash demo/test/mem_test.sh
+```
+
+以 headless DOSBox 各跑一次，直接讀常駐安裝時寫下的 `MEMLOG.TXT`：
+
+| 情境 | 斷言 | 實測（DOSBox） |
+|---|---|---|
+| `xms=true`（無 demo 安裝） | `font_mode=XMS`、`conv_font_paras=0`、`freeCnvKB_after_font` 幾乎不變 | before=531 → after_font=531（XMS free 15168 KB）|
+| `xms=false`（後備） | `font_mode=CONV`、`conv_font_paras=11932`、Big5 仍可繪 | before=531 → after_font=345，`glyph-match: ALL-MATCH` |
+
+傳統記憶體常駐足跡：XMS 模式約 **127 KB**（keep block 5,997 paragraphs + `ZHUYIN.TBL`
+2,128 paragraphs），無 XMS 時約 **312 KB**（再加字型 11,932 paragraphs）。
+證據：`demo/docs/evidence/mem/MEMLOG.xms-on.TXT`、`MEMLOG.xms-off.TXT`、
+`SCR2.PPM`（後備 framebuffer glyph-match）。
+
+線上 js-dos demo 的 `demo/bundle/.jsdos/dosbox.conf` 設有 `[dos] xms=true`（`ems=true`），
+因此 <https://yl01inve.github.io/meowcn/demo/> 走的就是上表的 **XMS 路徑**；
+`xms=false` 僅用於 `mem_test.sh` 的後備回歸。
 
 ---
 
@@ -334,7 +377,8 @@ Dos(el, {
 
 ### 6.2 讓 DOS 端反應變快
 
-1. `demo/bundle/.jsdos/dosbox.conf` 使用 `core=dynamic`、`cycles=max`。
+1. `demo/bundle/.jsdos/dosbox.conf` 使用 `core=dynamic`、`cycles=max`，
+   並設 `[dos] xms=true`，故線上 demo 以 XMS（HIMEM）承載 Big5 一級字。
 2. `src/screen.c` 加入 **dirty-row 追蹤**：只有內容變動的列才重繪，游標移動只重繪新舊兩列。
 
 ### 6.3 驗證步驟說明（動畫，每格 3 秒）
@@ -416,6 +460,14 @@ bash demo/test/qemu_freedos_test.sh     # exit 0
 證據：`demo/docs/evidence/qemu/`（`OUT.BIN`、`EXPECT.BIN`、`PASS.txt`、
 `SCR1.TXT`、`scr.ppm`／`scr.png`）。注意 FreeDOS 由 `A:` 開機、常駐提示列為
 真實的 `B:\>`（本機無硬碟，故不是 `C:\>`）；TCG 較慢，QEMU 由 monitor socket `quit`。
+
+### 7.6 字型記憶體足跡（XMS vs CONV）
+
+見 §3.6；執行 `bash demo/test/mem_test.sh`（headless DOSBox，分別以 `xms=true`/
+`xms=false` 安裝並讀回 `MEMLOG.TXT`）。以 `MEMLOG.TXT` 斷言 `font_mode=XMS`
+（`xms=true`，`conv_font_paras=0`）與 `font_mode=CONV` + `conv_font_paras=11932`
+（`xms=false` 後備），後備再以 `glyph_match.py` 對 `SCR2.PPM` 做 framebuffer
+逐格比對。證據：`demo/docs/evidence/mem/`。
 
 ---
 

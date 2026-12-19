@@ -264,8 +264,9 @@ Ctrl+Space/Shift+Space 在 `tsr_ime_key` 內消耗、切換 `im.mode`/`im.full`�
 **未解**：js-dos 端僅驗證 DOSBox 行為（瀏覽器按鍵注入沿用既有 §4 機制）；
 真實硬體/其他 DOS 版本（MS-DOS）下的 FreeCOM 行為未測；解除常駐（unload）尚未實作。
 常駐大小：`MEOW.EXE -t` 實測程式區塊 **5,889 paragraphs**（`demo/docs/evidence/MEOWLOG.TXT`
-的 `blockParas`），另以 `_dos_allocmem()` 保留約 **186 KB**（11,932 paragraphs）的
-Big5 一級字 far 段（舊稿的「約 5774 paragraphs」已不準確）。
+的 `blockParas`）。Big5 一級字（190,912 B / 11,932 paragraphs）早期以 `_dos_allocmem()`
+放在傳統記憶體；自 §16 起改為**XMS（HIMEM）優先**，無 XMS 才退回傳統記憶體
+（舊稿的「約 5774 paragraphs」已不準確）。
 
 ## 11. 字集擴充至 >=5000 與整篇洛神賦打字驗證
 
@@ -538,3 +539,44 @@ bash demo/test/qemu_freedos_test.sh     # exit 0
 * LIVE 無頭按鈕測試（`MEOW_DEMO_URL=https://yl01inve.github.io/meowcn/demo/ headless_test.js`）：
   `ci-ready` OK、**9/9 按鈕都改變 framebuffer**，木蘭詩按鈕（`09-mulan`）亦通過；
   結果與 LIVE 截圖寫回 `demo/docs/screenshots/results-live.json` 及 `0N-*.page.png`。
+
+---
+
+## 16. Big5 字型改放 XMS（HIMEM），傳統足跡 ~312 KB → ~127 KB
+
+**目標**：常駐 TSR 不再把 186 KB Big5 一級字吃掉傳統記憶體；改用 XMS EMB，
+無 XMS 時保留原本 `_dos_allocmem()` 後備路徑（不倒退）。
+
+### 16.1 實作（`src/font.c`、`src/tsr.c`、`src/ime.c`、`src/meow.h`）
+
+* `font.c` 以 `INT 2Fh AX=4300h`/`4310h` 偵測 XMS 並取得 far 驅動入口，
+  `AH=09h` 配置 `ceil(190912/1024)=187` KB EMB、`AH=0Bh` 分塊搬入；
+  `font_glyph()` XMS 快路徑以 `AH=0Bh` 抓 32 bytes。`AH=08h` 回報可用 KB、
+  `AH=0Ah` 失敗時釋放。呼叫以 `#pragma aux` 產生 far call（**不需額外 `.asm`**）：
+  DS 在裝中斷向量前捕捉為 `xms_dseg`，OpenWatcom 會在 `#pragma aux` 呼叫後重載 DS，
+  且 `__interrupt` 進入時 DS=DGROUP，故 render 路徑安全。
+* `font_preload()` 先試 XMS，失敗才 `font_conv_load()` 傳統路徑；
+  `font_meminfo()` 曝露 `mode`（0/1/2）、`bytes`、`xms_handle`、`conv_paras`。
+* `tsr_install()` 在 `_dos_keep()` 前寫 `MEMLOG.TXT`：`freeCnvKB_before`、
+  `xms_present`/`xms_freeKB`、`font_mode`/`xms_handle`/`font_bytes`、
+  `freeCnvKB_after_font`、`zytab_paras`、`freeCnvKB_after_tbl`、`blockParas`、
+  `conv_font_paras`（`ime_tbl_paras()` 新增、`largest_free_kb()` 改為外部）。
+
+### 16.2 驗證（`demo/test/mem_test.sh`，DOSBox 無頭）
+
+| 情境 | `font_mode` | `conv_font_paras` | `freeCnvKB before → after_font` |
+|---|---|---|---|
+| `xms=true` | `XMS` | `0` | 531 → 531（XMS free 15168 KB）|
+| `xms=false` | `CONV` | `11932` | 531 → 345 |
+
+傳統記憶體常駐足跡：XMS 模式 keep block 5,997 paragraphs + `ZHUYIN.TBL`
+2,128 paragraphs ≈ **127 KB**；無 XMS 時再加字型 11,932 paragraphs ≈ **312 KB**。
+後備另以 `glyph_match.py` 對 `SCR2.PPM` 做 framebuffer 比對 → `ALL-MATCH`。
+
+### 16.3 迴歸（全部 PASS）
+
+* `bash demo/test/dos_resident_test.sh`：A–E + `glyph-match: ALL-MATCH`（XMS 繪字）。
+* `bash demo/test/mulan_test.sh`：`MULAN: PASS`（392/392，784 bytes exact）。
+* `bash demo/test/qemu_freedos_test.sh`：FreeDOS×QEMU MULAN 與常駐截圖皆 PASS。
+* 證據：`demo/docs/evidence/mem/`（`MEMLOG.xms-on.TXT`、`MEMLOG.xms-off.TXT`、
+  `SCR2.PPM`）；`build/meow.exe` sha1 `098b82398e9042bf7388bbc297b2722f5171a7ab`。

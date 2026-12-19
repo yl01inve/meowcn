@@ -13,6 +13,12 @@
  * 以免近資料段超過 64 KB，也讓常駐佔用可精確控制。 */
 static unsigned char __far *zytab;
 static unsigned short zycount;
+static unsigned zy_paras;            /* ime_load 配置的 paragraphs */
+
+unsigned ime_tbl_paras(void)
+{
+    return zy_paras;
+}
 
 int ime_load(const char *path)
 {
@@ -31,6 +37,7 @@ int ime_load(const char *path)
     if (fsize < 6) { close(fd); return -2; }
     paras = (unsigned)((fsize + 15L) / 16L);
     if (_dos_allocmem(paras, &seg) != 0) { close(fd); return -3; }
+    zy_paras = paras;
     zytab = (unsigned char __far *)MK_FP(seg, 0);
     lseek(fd, 0L, SEEK_SET);
     off = 0;

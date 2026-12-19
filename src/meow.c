@@ -40,7 +40,7 @@ static unsigned get_psp(void)
 }
 
 /* 走訪 MCB 鏈，累加空閒區段 (擁有者=0) */
-static unsigned largest_free_kb(void)
+unsigned largest_free_kb(void)
 {
     unsigned seg = get_psp() - 1;
     unsigned total = 0;

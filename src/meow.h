@@ -56,6 +56,12 @@ void font_close(void);
 int  font_glyph(unsigned short code, unsigned char *out32);
 void font_stats(unsigned long *cjk_reads, unsigned long *cache_hits,
                 unsigned long *cache_miss);
+/* 字型目前存放位置: mode 0=none/cache, 1=CONV, 2=XMS */
+int  font_meminfo(unsigned *mode, unsigned long *bytes,
+                  unsigned *xms_handle, unsigned *conv_paras);
+/* XMS 偵測 / 可用量 (KB)，供安裝時記錄 */
+int  font_xms_init(void);
+unsigned font_xms_free_kb(void);
 
 /* ---- screen.c ---------------------------------------------------------- */
 void scr_clear(void);
@@ -76,6 +82,7 @@ void scr_dump_txt(const char *path);
 extern int cur_row, cur_col;
 
 /* ---- ime.c ------------------------------------------------------------- */
+unsigned ime_tbl_paras(void);        /* ZHUYIN.TBL 配置的 paragraphs */
 #define IME_UNHANDLED 0xFFFF
 #define IME_EN 0
 #define IME_ZH 1
@@ -106,6 +113,7 @@ int  ime_preedit_cells(ime_t *im, unsigned short *out);
 /* ---- meow.c ------------------------------------------------------------ */
 void meow_log(const char *s);
 void meow_logf(const char *fmt, ...);
+unsigned largest_free_kb(void);      /* MCB 走訪: 空閒傳統記憶體 KB */
 
 /* ---- tsr.c ------------------------------------------------------------- */
 int  tsr_install(int demo);         /* 常駐安裝；成功不回傳       */

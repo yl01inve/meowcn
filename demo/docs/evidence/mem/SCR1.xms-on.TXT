@@ -1,0 +1,30 @@
+Meow CN resident (ET3-style TSR).                                               
+Ctrl+Space=CN/EN  Shift+Space=full/half                                         
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+鍵入注音或英數, 按 Ctrl+Space 切換, Alt+X 離開                                  
+小貓中文 英數  半形    Ctrl+Space=中英                                          
+                                                                                
+                                                                                
+                                                                                

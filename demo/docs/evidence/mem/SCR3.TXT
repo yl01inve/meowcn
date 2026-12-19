@@ -1,0 +1,30 @@
+C:\>dir                                                                         
+ Volume in drive C is C_DRIVE                                                   
+ Directory of C:\                                                               
+                                                                                
+.                    <DIR>  12-19-26 11:38p                                     
+..                   <DIR>  12-19-26 11:38p                                     
+ASCII    FNT         4,096  12-19-26 11:38p                                     
+BIG5     TXT            12  12-19-26 11:38p                                     
+COMMAND  COM        66,090  12-19-26 11:38p                                     
+DOSBOX   LOG           194  12-19-26 11:38p                                     
+DOSBOX~1 CON           348  12-19-26 11:38p                                     
+MEMLOG   TXT           198  12-19-26 11:38p                                     
+MEOW     EXE        34,396  12-19-26 11:38p                                     
+MEOW     FNT       447,136  12-19-26 11:38p                                     
+SYM      FNT         1,344  12-19-26 11:38p                                     
+ZHUYIN   TBL        34,038  12-19-26 11:38p                                     
+        10 file(s)        587,852 bytes                                         
+         2 dir(s)     262,111,744 bytes free                                    
+                                                                                
+C:\>type BIG5.TXT                                                               
+小貓中文系統                                                                    
+C:\>echo 小貓中文                                                               
+小貓中文                                                                        
+                                                                                
+C:\>                                                                            
+鍵入注音或英數, 按 Ctrl+Space 切換, Alt+X 離開                                  
+小貓中文 中文  全形    Ctrl+Space=中英                                          
+                                                                                
+                                                                                
+                                                                                

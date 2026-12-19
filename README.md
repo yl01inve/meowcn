@@ -29,10 +29,11 @@ meowcn/
     ├── bundle/              # bundle 來源（.jsdos/ 設定 + mnt/ 檔案）
     ├── test/
     │   ├── dos_selftest.sh  # 無頭 DOSBox 決定性自我測試 + 位元組斷言
-    │   └── headless_test.js # puppeteer 按鈕/Framebuffer 驗證
+    │   ├── headless_test.js # puppeteer 按鈕/Framebuffer 驗證
+    │   └── make_demo_gif.py # 由 7 張步驟截圖產生動畫 GIF
     └── docs/
         ├── evidence/        # DEMO.TXT、MEOWLOG.TXT、dosbox.log、assert.txt
-        └── screenshots/     # 每個按鈕狀態的 PNG 截圖 + results.json
+        └── screenshots/     # 每個按鈕狀態的 PNG 截圖 + results.json + meow-demo.gif
 ```
 
 ---
@@ -156,6 +157,30 @@ js-dos 內的 DOSBox 執行本程式原本相當慢（每次按鍵重繪整個 6
 1. `demo/bundle/.jsdos/dosbox.conf` 使用 `core=dynamic`、`cycles=max`。
 2. `src/screen.c` 加入 **dirty-row 追蹤**：只有內容有變動的列才重繪，
    游標移動時只重繪新舊兩列。打字從「數秒才出現一個字」變成即時。
+
+---
+
+## 4.3 驗證步驟說明（動畫，每格 3 秒）
+
+![小貓中文系統 驗證步驟](demo/docs/screenshots/meow-demo.gif)
+
+上圖由 `demo/docs/screenshots/00-boot.page.png` … `06-esc-clear.page.png`
+七張全頁截圖組成，**每一格顯示 3 秒（3000 ms）、`loop=0` 無限循環**。
+截圖由 LIVE demo（<https://yl01inve.github.io/meowcn/demo/>）以無頭按鈕測試
+重新擷取。
+
+| 步驟 | 觀察重點 |
+|---|---|
+| **00 boot** | 開機橫幅「小貓中文系統 v1.0 - ET3 相容中文環境」與提示符 |
+| **01 打字示範：小貓中文** | 依序打字後，畫面出現「Meow小貓中文 OK」 |
+| **02 Backspace** | 刪除游標前一個字元、游標後退 |
+| **03 Enter** | 換行、游標移到下一列 |
+| **04 中/英切換** | 狀態列由「英數」變為「中文」（Ctrl+Space） |
+| **05 全/半形** | 狀態列由「半形」變為「全形」（Shift+Space） |
+| **06 Esc 清除** | 清空輸入區（保留橫幅） |
+
+> 每格延遲固定 3000 ms。GIF 由 `python3 demo/test/make_demo_gif.py` 產生
+> （Pillow，寬 820 px，每個 frame 皆帶步驟說明橫幅）。
 
 ---
 

@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小貓中文系統 (Meow CN) — js-dos demo</title>
+
+<!-- Pin js-dos to 8.3.3 (same version used to build meow.jsdos). -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/js-dos@8.3.3/dist/js-dos.css">
+<script src="https://cdn.jsdelivr.net/npm/js-dos@8.3.3/dist/js-dos.js"></script>
+
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #101418; color: #e6e6e6;
+               font-family: ui-monospace, "Noto Sans Mono CJK TC", monospace; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  header { padding: 8px 12px; background: #1b2430; border-bottom: 2px solid #3a4a5a; }
+  header h1 { margin: 0; font-size: 16px; letter-spacing: .5px; }
+  header p  { margin: 4px 0 0; font-size: 12px; color: #9fb0c0; }
+  #dos { flex: 1 1 auto; min-height: 0; position: relative; background: #000; }
+  #bar { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px;
+         padding: 10px 12px; background: #1b2430; border-top: 2px solid #3a4a5a; }
+  #bar button {
+    font: inherit; font-size: 13px; padding: 8px 12px; cursor: pointer;
+    color: #eaf2ff; background: #2b3d52; border: 1px solid #52708e; border-radius: 6px;
+  }
+  #bar button:hover  { background: #38506b; }
+  #bar button:active { background: #4a6a8c; transform: translateY(1px); }
+  #bar button .k { display: block; font-size: 10px; color: #9fc0e0; margin-top: 2px; }
+  #log { flex: 0 0 auto; height: 84px; overflow: auto; padding: 6px 12px;
+         background: #0b0f13; color: #8fd18f; font-size: 11px; white-space: pre-wrap; }
+  #badge { float: right; font-size: 11px; color: #ffd479; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span id="badge">ci: <span id="cistate">未連線</span></span>
+    <h1>小貓中文系統 (Meow CN) — ET3 風格中文環境 + 大千注音</h1>
+    <p>下方按鈕透過 js-dos <code>CommandInterface.sendKeyEvent()</code> 將按鍵送進 DOS 程式。
+       <b>Ctrl+Space</b> 中/英切換（ET3 原始鍵）；全形切換 <b>Shift+Space</b>；<b>Alt+X</b> 離開。</p>
+  </header>
+
+  <div id="dos"></div>
+
+  <div id="bar">
+    <button id="btn-toggle"     data-key="Ctrl+Space">中/英 切換<span class="k">Ctrl+Space</span></button>
+    <button id="btn-demo"       data-key="demo">打字示範：小貓中文<span class="k">Meow + 注音</span></button>
+    <button id="btn-fullhalf"   data-key="Shift+Space">全/半形<span class="k">Shift+Space</span></button>
+    <button id="btn-enter"      data-key="Enter">Enter<span class="k">換行</span></button>
+    <button id="btn-backspace"  data-key="Backspace">Backspace<span class="k">倒退</span></button>
+    <button id="btn-esc"        data-key="Escape">Esc 清除<span class="k">清除輸入區</span></button>
+  </div>
+
+  <div id="log">Meow CN button demo. Waiting for js-dos CommandInterface…</div>
+</div>
+
+<script>
+"use strict";
+
+/* -------------------------------------------------------------------------
+ * js-dos 8.3.3 keyboard protocol
+ *
+ * CommandInterface.sendKeyEvent(keyCode, pressed) expects the *DOS/emulator*
+ * key codes defined by js-dos (dist/emulators).  The browser keyCode -> DOS
+ * keyCode mapping lives in js-dos' src/window/dos/controls/keys.ts; the web
+ * page only does that mapping for real physical key events, so when we call
+ * the API directly we must supply the already-mapped values.
+ *
+ *   Ctrl    = 341   Space   = 32    Enter = 257
+ *   Esc     = 256   Backspace = 259 Shift = 340
+ *   A=65 B=66 ... V=86 ... (ASCII uppercase)   '/'=47  '3'=51 '5'=53 '6'=54
+ * ----------------------------------------------------------------------- */
+const KEY = {
+  ESC: 256, ENTER: 257, BACKSPACE: 259, SPACE: 32,
+  CTRL: 341, SHIFT: 340,
+  M: 77, E: 69, O: 79, W: 87, K: 75,
+  V: 86, U: 85, L: 76, THREE: 51,
+  A: 65, FIVE: 53, J: 74, SLASH: 47, P: 80, SIX: 54,
+};
+
+const logEl = document.getElementById("log");
+function log(msg) {
+  const t = new Date().toISOString().substr(11, 12);
+  logEl.textContent += "\n[" + t + "] " + msg;
+  logEl.scrollTop = logEl.scrollHeight;
+  console.log("[meow]", msg);
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function getCi() {
+  if (!window.meowCi) {
+    log("CommandInterface 尚未就緒");
+    return null;
+  }
+  return window.meowCi;
+}
+
+/* tap: down, small gap, up */
+async function tap(ci, code, gap) {
+  ci.sendKeyEvent(code, true);
+  await sleep(35);
+  ci.sendKeyEvent(code, false);
+  await sleep(gap === undefined ? 150 : gap);
+}
+
+/* chord: hold modifier, press+release key, release modifier */
+async function chord(ci, mod, code, gap) {
+  ci.sendKeyEvent(mod, true);
+  await sleep(50);
+  ci.sendKeyEvent(code, true);
+  await sleep(50);
+  ci.sendKeyEvent(code, false);
+  await sleep(50);
+  ci.sendKeyEvent(mod, false);
+  await sleep(gap === undefined ? 300 : gap);
+}
+
+/* The exact sequence used by selftest() in src/meow.c:
+ *   Meow  Ctrl+Space  v u l 3 SP (小)
+ *         a l SP (貓)  5 j / SP (中)  j p 6 SP (文)
+ *         Ctrl+Space  SP O K  Enter
+ */
+async function typeMeowSmallCat() {
+  const ci = getCi(); if (!ci) return;
+  log("示範：EN 'Meow' …");
+  await chord(ci, KEY.SHIFT, KEY.M, 200);
+  for (const c of [KEY.E, KEY.O, KEY.W]) await tap(ci, c);
+  log("示範：Ctrl+Space -> 中文");
+  await chord(ci, KEY.CTRL, KEY.SPACE);
+  log("示範：小 (v u l 3 SP)");
+  for (const c of [KEY.V, KEY.U, KEY.L, KEY.THREE]) await tap(ci, c);
+  await tap(ci, KEY.SPACE);
+  log("示範：貓 (a l SP)");
+  for (const c of [KEY.A, KEY.L]) await tap(ci, c);
+  await tap(ci, KEY.SPACE);
+  log("示範：中 (5 j / SP)");
+  for (const c of [KEY.FIVE, KEY.J, KEY.SLASH]) await tap(ci, c);
+  await tap(ci, KEY.SPACE);
+  log("示範：文 (j p 6 SP)");
+  for (const c of [KEY.J, KEY.P, KEY.SIX]) await tap(ci, c);
+  await tap(ci, KEY.SPACE);
+  log("示範：Ctrl+Space -> 英數, ' OK', Enter");
+  await chord(ci, KEY.CTRL, KEY.SPACE);
+  await tap(ci, KEY.SPACE);
+  await tap(ci, KEY.O);
+  await tap(ci, KEY.K);
+  await tap(ci, KEY.ENTER);
+  log("示範完成：畫面上應為「Meow小貓中文 OK」");
+}
+
+const handlers = {
+  "btn-toggle":    async (ci) => { log("中/英 切換 (Ctrl+Space)"); await chord(ci, KEY.CTRL, KEY.SPACE); },
+  "btn-demo":      async ()   => { await typeMeowSmallCat(); },
+  "btn-fullhalf":  async (ci) => { log("全/半形 (Shift+Space)"); await chord(ci, KEY.SHIFT, KEY.SPACE); },
+  "btn-enter":     async (ci) => { log("Enter"); await tap(ci, KEY.ENTER); },
+  "btn-backspace": async (ci) => { log("Backspace"); await tap(ci, KEY.BACKSPACE); },
+  "btn-esc":       async (ci) => { log("Esc 清除"); await tap(ci, KEY.ESC); },
+};
+
+const barButtons = Array.prototype.slice.call(document.querySelectorAll("#bar button"));
+let busy = false;
+
+for (const id of Object.keys(handlers)) {
+  const btn = document.getElementById(id);
+  btn.addEventListener("click", async () => {
+    const ci = getCi(); if (!ci || busy) return;
+    busy = true;
+    for (const b of barButtons) b.disabled = true;
+    try { await handlers[id](ci); }
+    catch (e) { log("錯誤: " + e.message); }
+    finally {
+      busy = false;
+      for (const b of barButtons) b.disabled = false;
+    }
+  });
+}
+
+/* ---- boot js-dos ------------------------------------------------------- */
+const props = Dos(document.getElementById("dos"), {
+  url: "meow.jsdos",
+  pathPrefix: "https://cdn.jsdelivr.net/npm/js-dos@8.3.3/dist/emulators/",
+  // Run dosbox on the main thread so no SharedArrayBuffer/COOP-COEP is needed
+  // and the emulator stays responsive for key injection.
+  workerThread: false,
+  backend: "dosbox",
+  onEvent: (event, ci) => {
+    if (event === "ci-ready" && ci) {
+      window.meowCi = ci;
+      document.getElementById("cistate").textContent = "已連線";
+      log("js-dos ci-ready — CommandInterface 已就緒");
+    } else {
+      log("js-dos event: " + event);
+    }
+  },
+});
+props.setAutoStart(true);
+
+/* expose for the headless test */
+window.meow = { KEY, tap, chord, typeMeowSmallCat, log, isBusy: () => busy };
+</script>
+</body>
+</html>

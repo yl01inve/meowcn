@@ -1,0 +1,19 @@
+# OpenWatcom toolchain / big downloads (not part of the publish tree)
+tools/watcom/
+tools/*.tar.xz
+tools/__pycache__/
+tools/*.log
+
+# Build intermediates
+build/*.obj
+build/pv.exe
+pv.err
+
+# Scratch captures
+*.PPM
+*.ppm
+*.jpg
+*.jpeg
+*.png
+# ...but keep the demo evidence screenshots
+!demo/docs/screenshots/*.png

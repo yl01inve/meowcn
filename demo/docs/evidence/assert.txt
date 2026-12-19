@@ -1,0 +1,15 @@
+[dosproof] running headless DOSBox ...
+[dosproof] asserting Big5 + ASCII bytes in DEMO.TXT ...
+  Big5 小 (a470): OK
+  Big5 貓 (bfdf): OK
+  Big5 中 (a4a4): OK
+  Big5 文 (a4e5): OK
+  ASCII Meow  : OK
+  ASCII  OK   : OK
+  screen row 1: 小貓> Meow小貓中文 OK
+[dosproof] evidence written to /mnt/disk3/work/21434/temp/w/meowcn/demo/docs/evidence
+total 16
+-rw-r--r-- 1 root root 2460 Dec 19 07:38 DEMO.TXT
+-rw-r--r-- 1 root root  396 Dec 19 07:38 MEOWLOG.TXT
+-rw-r--r-- 1 root root  351 Dec 19 07:38 assert.txt
+-rw-r--r-- 1 root root  359 Dec 19 07:38 dosbox.log

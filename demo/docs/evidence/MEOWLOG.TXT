@@ -1,0 +1,21 @@
+Meow CN start. freeCnvKB=547 blockParas=5522
+=== SELFTEST START ===
+KEY commit ascii 'M'
+KEY commit ascii 'e'
+KEY commit ascii 'o'
+KEY commit ascii 'w'
+-- type Chinese: --
+KEY commit big5=A470
+KEY commit big5=BFDF
+KEY commit big5=A4A4
+KEY commit big5=A4E5
+KEY commit ascii ' '
+KEY commit ascii 'O'
+KEY commit ascii 'K'
+KEY enter
+render...
+render done
+grid done
+ppm done
+=== SELFTEST END ===
+done

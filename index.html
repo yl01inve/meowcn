@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小貓中文系統 (Meow CN)</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #0e1116; color: #e6e6e6;
+               font-family: ui-monospace, "Noto Sans Mono CJK TC", monospace; }
+  main { max-width: 780px; margin: 0 auto; padding: 12vh 24px 64px; }
+  h1 { font-size: 34px; letter-spacing: 1px; margin: 0 0 8px; }
+  h1 .meow { color: #ffd479; }
+  p.lead { color: #9fb0c0; line-height: 1.7; margin: 0 0 32px; }
+  .links { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 36px; }
+  a.card { display: block; flex: 1 1 280px; padding: 18px 20px; text-decoration: none;
+           color: #eaf2ff; background: #1b2430; border: 1px solid #3a4a5a;
+           border-radius: 10px; transition: background .15s, transform .15s; }
+  a.card:hover { background: #243448; transform: translateY(-2px); }
+  a.card .t { font-size: 16px; font-weight: bold; color: #8fc7ff; }
+  a.card .d { display: block; margin-top: 6px; font-size: 12px; color: #9fb0c0; }
+  ul { color: #9fb0c0; line-height: 1.9; font-size: 13px; padding-left: 20px; }
+  code { color: #ffd479; }
+  footer { margin-top: 48px; font-size: 12px; color: #5f7183; }
+</style>
+</head>
+<body>
+<main>
+  <h1>小貓中文<span class="meow">系統</span> · Meow CN</h1>
+  <p class="lead">
+    一個 16-bit DOS 的 ET3（倚天）風格中文環境，內建大千鍵盤注音輸入法，
+    以 OpenWatcom v2 編譯，並附帶可用瀏覽器直接玩的 js-dos 8.3.3 demo。
+  </p>
+
+  <div class="links">
+    <a class="card" href="demo/">
+      <span class="t">▶ 啟動 demo / 開按鈕驗證</span>
+      <span class="d">js-dos 8.3.3 · 按鈕：打字示範、中/英、全/半形、Enter、Backspace、Esc</span>
+    </a>
+    <a class="card" href="README.md">
+      <span class="t">📄 README.md</span>
+      <span class="d">建置、目錄結構、按鍵注入機制與無頭驗證說明</span>
+    </a>
+  </div>
+
+  <ul>
+    <li>顯示：VGA <code>640x480x16</code>（mode 12h），自繪半形 / 全形字型</li>
+    <li>輸入法：大千注音（37 注音 + 5 聲調），含同音候選字選單</li>
+    <li>系統列：中/英、全/半形、候選字；<code>Ctrl+Space</code> 中/英、<code>Alt+X</code> 離開</li>
+  </ul>
+
+  <footer>GPL-3.0-or-later · 字型由 GNU Unifont 產生</footer>
+</main>
+</body>
+</html>

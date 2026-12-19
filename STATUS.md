@@ -262,8 +262,10 @@ Ctrl+Space/Shift+Space 在 `tsr_ime_key` 內消耗、切換 `im.mode`/`im.full`�
 | E | 狀態列 英數/半形 → 中文 → 全形 | `SCR1/2/3.TXT` 第 26 列 |
 
 **未解**：js-dos 端僅驗證 DOSBox 行為（瀏覽器按鍵注入沿用既有 §4 機制）；
-真實硬體/其他 DOS 版本（MS-DOS）下的 FreeCOM 行為未測；TSR 常駐佔用約 5774
-paragraphs（含 Big5 一級字 186 KB 常駐），解除常駐（unload）尚未實作。
+真實硬體/其他 DOS 版本（MS-DOS）下的 FreeCOM 行為未測；解除常駐（unload）尚未實作。
+常駐大小：`MEOW.EXE -t` 實測程式區塊 **5,889 paragraphs**（`demo/docs/evidence/MEOWLOG.TXT`
+的 `blockParas`），另以 `_dos_allocmem()` 保留約 **186 KB**（11,932 paragraphs）的
+Big5 一級字 far 段（舊稿的「約 5774 paragraphs」已不準確）。
 
 ## 11. 字集擴充至 >=5000 與整篇洛神賦打字驗證
 
@@ -334,3 +336,69 @@ paragraphs（含 Big5 一級字 186 KB 常駐），解除常駐（unload）尚�
   直接送出第一個候選」不同；`-t`、TSR demo、js-dos 按鈕皆已同步更新。
 * 常駐路徑的 Backspace 交給 FreeCOM 行編輯器處理，空提示列下不會有視覺變化
   （headless 測試先在提示列打一個字再按 Backspace 以驗證按鈕）。
+
+## 12. 文件 / demo / 發佈維護（常駐化 README、按鈕、GIF、重建）
+
+本節記錄把過時的 README/demo 更新為常駐架構、重建、發佈並完成 LIVE 驗證的一輪。
+
+### 12.1 README 改為以常駐架構為主
+
+* 標題與前言改為 **ET3（倚天）風格常駐中文系統（TSR）**：`MEOW.EXE` 常駐安裝
+  （`src/tsr.c`、`_dos_keep`）後回到**真正的 `COMMAND.COM`**，停在真正的 `C:\>`；
+  明說**不是自製 shell**。
+* 新增 §3「常駐中文系統 (ET3 風格)」：怎麼跑、可以做什麼、攔截的
+  INT 21h/10h/16h/08h/2Fh 與理由（特別是 DOSBox CON 不經 INT10 IVT，故攔 INT21）、
+  `-zu`（SS≠DS）需求、`_dos_keep`，以及 A–E 驗證表與證據檔。
+* 目錄樹補上 `src/tsr.c`、`data/COMMAND.COM`，以及新測試
+  `dos_resident_test.sh`、`luoshenfu_test.sh`、`luoshenfu_keys.py`、`glyph_match.py`。
+* 移除舊稿重複的 §5.2 段落；章節重新編號（1 目錄、2 建置、3 常駐、4 其他模式、
+  5 字集/候選/洛神賦、6 js-dos demo、7 無頭驗證、8 授權）。
+* 建置產物表更新為本次建置（`meow.exe` 32,236 B / `meow.jsdos` 368,224 B /
+  `ZHUYIN.TBL` 34,038 B 等，附 SHA1）。
+
+### 12.2 demo 按鈕改為對真實提示列操作
+
+`demo/index.html` 的按鈕改為（皆對**真正的 `C:\>`** 注入按鍵）：
+
+| 按鈕 | 效果 |
+|---|---|
+| 中/英 切換 | `Ctrl+Space` |
+| 輸入：echo 小貓中文 | 打 `echo 小貓中文` + Enter → 輸出「小貓中文」 |
+| type BIG5.TXT | 打 `type big5.txt` + Enter → 輸出「小貓中文系統」 |
+| 洛神賦節錄 | `echo ` + 黃初三年余朝京師還濟洛川 + Enter |
+| 全/半形 | `Shift+Space` |
+| Enter / Backspace / Esc | FreeCOM 換行 / 倒退 / 清空輸入區 |
+
+bundle 新增 `mnt/BIG5.TXT`（小貓中文系統）供 `type` 按鈕；`build.sh` 會產生它。
+`headless_test.js` 步驟更新為 `01-type-echo … 08-esc`（8 步）。
+
+### 12.3 重建與測試結果
+
+* `bash build.sh`：`meow.exe` 32,236 B
+  `sha1=450286e0773d2bf6b40156a2ff3e94b39b433c0f`；
+  `meow.jsdos` 368,224 B `sha1=c4922e4caffeb6f60ca988d68e8076c84ce1fbe5`；
+  `ZHUYIN.TBL` 34,038 B `sha1=47f32714fc7bb395a1b4a95d47b2e552d2f462ac`。
+* `dos_resident_test.sh`：`RESIDENT A-E: PASS`、`glyph-match: ALL-MATCH`（8/8 100%）。
+* `dos_selftest.sh`：Big5/ASCII/`[2/15]` 全 OK；`assert.txt` 現在由測試直接寫出。
+* `luoshenfu_test.sh`：`LUOSHENFU: PASS (902/902 chars exact)`。
+* 本機 headless：**8/8 buttons changed**（`results.json`，boot hash `2376696054`）。
+* 截圖由 LIVE 重新擷取成 **9 格**（`00-boot … 08-esc`）；
+  `make_demo_gif.py` 產生 `meow-demo.gif`：**9 格、每格 3000 ms、`loop=0`**。
+
+### 12.4 發佈與 LIVE 驗證
+
+* 發佈 commit：`9ace717f19fded187ede16e1b7fa7a498a3db24e`（main）。
+* Pages：`status=built`，來源 `main` / `/`。
+* HTTP 全部 200：
+  `/`、`/demo/`、`/demo/meow.jsdos`（368,224 B）、`/README.md`（含常駐章節 + GIF）、
+  `/demo/docs/screenshots/meow-demo.gif`（`image/gif`）、
+  `/demo/docs/screenshots/01-type-echo.page.png`（`image/png`）。
+* LIVE GIF 以 PIL 斷言：9 格、每格 3000 ms、`loop=0`。
+* LIVE headless（`MEOW_DEMO_URL=https://yl01inve.github.io/meowcn/demo/`）：
+  `ci-ready` OK、boot hash `2376696054`（與本機相同，證明 LIVE 開到同一常駐 `C:\>` 畫面）、
+  **8/8 按鈕改變 framebuffer**；結果寫入 `results-live.json`，截圖由 LIVE 覆寫。
+
+### 12.5 已知 / 未解
+
+* LIVE 與本機截圖在瀏覽器記錄時間戳等像素上略有差異，GIF 因此可能數 KB 不同。
+* 真實硬體 / MS-DOS 的 FreeCOM 行為、以及解除常駐（unload）仍未實作。

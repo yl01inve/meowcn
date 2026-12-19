@@ -1,0 +1,49 @@
+{
+  "url": "https://yl01inve.github.io/meowcn/demo/index.html",
+  "passed": 6,
+  "total": 6,
+  "results": [
+    {
+      "name": "01-type-demo",
+      "selector": "#btn-demo",
+      "changed": true,
+      "hashBefore": 4232641965,
+      "hashAfter": 3768124314
+    },
+    {
+      "name": "02-backspace",
+      "selector": "#btn-backspace",
+      "changed": true,
+      "hashBefore": 3768124314,
+      "hashAfter": 4277856938
+    },
+    {
+      "name": "03-enter",
+      "selector": "#btn-enter",
+      "changed": true,
+      "hashBefore": 4277856938,
+      "hashAfter": 3768124314
+    },
+    {
+      "name": "04-toggle-zh",
+      "selector": "#btn-toggle",
+      "changed": true,
+      "hashBefore": 3768124314,
+      "hashAfter": 272470262
+    },
+    {
+      "name": "05-full-half",
+      "selector": "#btn-fullhalf",
+      "changed": true,
+      "hashBefore": 272470262,
+      "hashAfter": 716362672
+    },
+    {
+      "name": "06-esc-clear",
+      "selector": "#btn-esc",
+      "changed": true,
+      "hashBefore": 716362672,
+      "hashAfter": 608471679
+    }
+  ]
+}

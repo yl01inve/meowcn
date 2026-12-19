@@ -153,4 +153,55 @@ demo/docs/screenshots/results.json
 * 中文輸入依賴 `ZHUYIN.TBL` 的注音對應；同音字以候選字選單呈現。
 * 按鈕列的「Backspace / Esc」在有內容或非空白時才會有明顯視覺變化；
   連續按同一 toggle（Ctrl+Space 兩次）會回到原狀態，屬預期行為。
-* 未實際推上 GitHub（依任務規定）；demo 以本機靜態伺服器驗證。
+* 已發佈到 GitHub Pages 並以 LIVE URL 完成無頭驗證（見 §8），6/6 按鈕改變 framebuffer。
+
+## 8. GitHub Pages 發佈與 LIVE 無頭驗證
+
+* Repo：<https://github.com/yl01inve/meowcn>
+* Pages：<https://yl01inve.github.io/meowcn/>
+* 發佈 commit：`e3a8b35e7f4eb78482617567c8527c0667522606`
+* Pages build：`status=built`，build id `1481313530`，來源 `main` / `/`。
+* 發佈樹排除：`tools/watcom/`、`tools/*.tar.xz`（148 MB）、`tools/__pycache__/`、
+  `tools/*.log`、`build/*.obj`、`build/pv.exe`、`pv.err`、`*.PPM`、
+  `demo/docs/screenshots/` 以外的 scratch 圖；保留 `src/`、`data/`、
+  `tools/gen_data.py`、`tools/unifont.hex`、`build/meow.exe`、
+  `demo/`（含 `meow.jsdos`、`docs/`）、`README.md`、`STATUS.md`、`build.sh`、`Makefile`。
+  另有 `.gitignore`、`.nojekyll` 與根目錄 `index.html` landing page。
+  所有 blob 均 < 95 MB（最大檔案量級為 `data/MEOW.FNT` 447 KB）。
+
+### 8.1 HTTP 驗證（全部 200）
+
+| URL | HTTP | Content-Type |
+|---|---|---|
+| https://yl01inve.github.io/meowcn/ | 200 | text/html |
+| https://yl01inve.github.io/meowcn/demo/ | 200 | text/html |
+| https://yl01inve.github.io/meowcn/demo/meow.jsdos | 200 | application/octet-stream (301,168 B) |
+| https://yl01inve.github.io/meowcn/README.md | 200 | text/markdown |
+| https://yl01inve.github.io/meowcn/demo/docs/screenshots/01-type-demo.raw.png | 200 | image/png |
+
+### 8.2 LIVE 無頭按鈕驗證
+
+`demo/test/headless_test.js` 已參數化：設定 `MEOW_DEMO_URL` 時直接驅動遠端
+URL（否則如往常起本機靜態伺服器）；LIVE 結果寫入
+`demo/docs/screenshots/results-live.json`。
+
+```
+cd meowcn-publish
+demo/test/headless_test.js \
+  MEOW_DEMO_URL=https://yl01inve.github.io/meowcn/demo/
+```
+
+結果：**6/6 buttons changed the framebuffer**（boot hash `4232641965`；
+與本機 §5 完全相同的 hash 序列，證明 LIVE 頁面與本機版本一致）：
+
+| 按鈕 | hash before → after | changed |
+|---|---|---|
+| 01 type-demo | 4232641965 → 3768124314 | ✅ |
+| 02 backspace | 3768124314 → 4277856938 | ✅ |
+| 03 enter | 4277856938 → 3768124314 | ✅ |
+| 04 toggle-zh | 3768124314 → 272470262 | ✅ |
+| 05 full-half | 272470262 → 716362672 | ✅ |
+| 06 esc-clear | 716362672 → 608471679 | ✅ |
+
+證據：`demo/docs/screenshots/results-live.json` 及由 LIVE 執行重新產生的
+`demo/docs/screenshots/0N-*.raw.png` / `.page.png`。

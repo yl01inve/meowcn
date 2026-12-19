@@ -8,8 +8,8 @@
 
 CC      = wcc
 LINK    = wlink
-CFLAGS  = -ml -os -zq
-OBJS    = build/video.obj build/font.obj build/screen.obj build/ime.obj build/meow.obj
+CFLAGS  = -ml -os -zq -zu
+OBJS    = build/video.obj build/font.obj build/screen.obj build/ime.obj build/tsr.obj build/meow.obj
 
 all: build/meow.exe
 

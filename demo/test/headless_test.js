@@ -172,12 +172,14 @@ async function waitForChange(page, before, timeoutMs) {
   await page.screenshot({path: path.join(SHOT_DIR, "00-boot.page.png")});
 
   const steps = [
-    ["01-type-demo", "#btn-demo"],
-    ["02-backspace", "#btn-backspace"],
-    ["03-enter", "#btn-enter"],
+    ["01-type-echo", "#btn-echo"],
+    ["02-type-big5", "#btn-big5"],
+    ["03-luoshen", "#btn-luoshen"],
     ["04-toggle-zh", "#btn-toggle"],
     ["05-full-half", "#btn-fullhalf"],
-    ["06-esc-clear", "#btn-esc"],
+    ["06-enter", "#btn-enter"],
+    ["07-backspace", "#btn-backspace"],
+    ["08-esc", "#btn-esc"],
   ];
 
   const results = [];
@@ -188,6 +190,15 @@ async function waitForChange(page, before, timeoutMs) {
       {timeout: 30000, polling: 200});
 
     const before = await frameHash(page);
+    if (name === "07-backspace") {
+      // Put a character on the empty prompt so Backspace has something to delete.
+      await page.evaluate(async () => {
+        await window.meow.setZh(window.meowCi, false);
+        await window.meow.tap(window.meowCi, 65);  // 'A'
+      });
+      await sleep(700);
+    }
+    const before2 = await frameHash(page);
     console.log("[test] clicking", name, "(" + sel + ")");
     await page.click(sel);
 
@@ -198,12 +209,12 @@ async function waitForChange(page, before, timeoutMs) {
     await sleep(900);  // let the emulator finish rendering the last key
 
     const after = await frameHash(page);
-    const changed = after !== before;
+    const changed = after !== before2;
     await saveRawPng(page, path.join(SHOT_DIR, name + ".raw.png"));
     await page.screenshot({path: path.join(SHOT_DIR, name + ".page.png")});
-    console.log("[test]   changed =", changed, " hash", before, "->", after);
+    console.log("[test]   changed =", changed, " hash", before2, "->", after);
     results.push({name, selector: sel, changed,
-                  hashBefore: before, hashAfter: after});
+                  hashBefore: before2, hashAfter: after});
   }
 
   const passed = results.filter((r) => r.changed).length;

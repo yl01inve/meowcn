@@ -13,6 +13,10 @@ EXE="$ROOT/build/meow.exe"
 
 [ -x "$EXE" ] || { echo "build/meow.exe not found - run ./build.sh first" >&2; exit 1; }
 
+# Persist the full self-test transcript as evidence (README cites assert.txt).
+mkdir -p "$EVID"
+exec > >(tee "$EVID/assert.txt") 2>&1
+
 rm -rf "$WORK"
 mkdir -p "$WORK" "$EVID"
 cp "$EXE" "$ROOT/data/MEOW.FNT" "$ROOT/data/ASCII.FNT" "$ROOT/data/SYM.FNT" "$ROOT/data/ZHUYIN.TBL" "$WORK/"
@@ -79,6 +83,14 @@ for token in (b"Meow", b" OK"):
     hit = token in data
     ok = ok and hit
     print("  ASCII %-6s: %s" % (token.decode(), "OK" if hit else "MISSING"))
+# candidate paging indicator [2/15] for the 132-homophone reading ㄧˋ
+rows = data.split(b"\r\n")
+cand = next((r for r in rows if b"[2/" in r), b"")
+paging = b"[2/" in data
+ok = ok and paging
+print("  paging indicator [2/..]: %s" % ("OK" if paging else "MISSING"))
+if cand:
+    print("  candidate row 25:", cand.decode("big5", "replace").rstrip())
 line = data.split(b"\r\n")[1]
 print("  screen row 1:", line.decode("big5", "replace").rstrip())
 sys.exit(0 if ok else 1)

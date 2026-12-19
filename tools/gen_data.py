@@ -161,8 +161,9 @@ def build_zhuyin(glyphs):
 
     entries = []
     for (syms, tone), cands in groups.items():
-        cands = sorted(set(cands))          # Big5 碼遞增 == 常用度近似排序
-        cands = cands[:9]
+        # 保留每個讀音「全部」候選字；Big5 碼遞增 == 常用度近似排序。
+        # 不再截斷為 9 個，故所有有讀音的 Big5 字都可選。
+        cands = sorted(set(cands))
         entries.append((syms, tone, cands))
     entries.sort(key=lambda e: (e[0], e[1]))
 
@@ -174,7 +175,10 @@ def build_zhuyin(glyphs):
         for c in cands:
             out += struct.pack("<H", c)
     open(os.path.join(DATA, "ZHUYIN.TBL"), "wb").write(out)
-    return len(entries), groups
+    selectable = set()
+    for _syms, _tone, cands in entries:
+        selectable.update(cands)
+    return len(entries), groups, selectable
 
 
 def dachen_map():
@@ -285,8 +289,12 @@ def main():
     log("glyphs:", len(glyphs))
     ncjk = build_fonts(glyphs)
     log("MEOW.FNT CJK glyphs:", ncjk)
-    nsyl, groups = build_zhuyin(glyphs)
-    log("ZHUYIN.TBL syllables:", nsyl, "total chars:", sum(len(v) for v in groups.values()))
+    nsyl, groups, selectable = build_zhuyin(glyphs)
+    maxcand = max(len(v) for v in groups.values()) if groups else 0
+    log("ZHUYIN.TBL syllables:", nsyl,
+        "distinct selectable chars:", len(selectable),
+        "total candidates:", sum(len(v) for v in groups.values()),
+        "max candidates/reading:", maxcand)
     write_headers(ncjk)
     # manifest
     man = []

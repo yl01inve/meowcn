@@ -59,18 +59,18 @@ if python3 -c "import pypinyin" 2>/dev/null; then
 else
     say "略過資料產生 (未安裝 pypinyin)；使用已附的 data/"
 fi
-for f in MEOW.FNT ASCII.FNT SYM.FNT ZHUYIN.TBL; do
+for f in MEOW.FNT ASCII.FNT SYM.FNT ZHUYIN.TBL COMMAND.COM; do
     [ -s "$DATA/$f" ] || { echo "缺少 data/$f" >&2; exit 1; }
 done
 
 # ---- 3. 編譯 (16-bit DOS) --------------------------------------------------
 say "編譯 16-bit DOS 執行檔 ..."
 mkdir -p "$BUILD"
-for f in video font screen ime meow; do
-    wcc -ml -os -zq -fo="$BUILD/$f.obj" "$SRC/$f.c"
+for f in video font screen ime tsr meow; do
+    wcc -ml -os -zq -zu -fo="$BUILD/$f.obj" "$SRC/$f.c"
 done
 wlink system dos name "$BUILD/meow.exe" file \
-    "$BUILD/video.obj,$BUILD/font.obj,$BUILD/screen.obj,$BUILD/ime.obj,$BUILD/meow.obj"
+    "$BUILD/video.obj,$BUILD/font.obj,$BUILD/screen.obj,$BUILD/ime.obj,$BUILD/tsr.obj,$BUILD/meow.obj"
 ls -l "$BUILD/meow.exe"
 
 # ---- 4. js-dos bundle ------------------------------------------------------
@@ -79,6 +79,9 @@ STAGE="$ROOT/demo/bundle"
 mkdir -p "$STAGE/.jsdos" "$STAGE/mnt"
 cp "$BUILD/meow.exe" "$STAGE/mnt/MEOW.EXE"
 cp "$DATA/MEOW.FNT" "$DATA/ASCII.FNT" "$DATA/SYM.FNT" "$DATA/ZHUYIN.TBL" "$STAGE/mnt/"
+cp "$DATA/COMMAND.COM" "$STAGE/mnt/COMMAND.COM"
+# Big5 file so the demo's 「type BIG5.TXT」 button shows 小貓中文系統
+printf '\xA4\x70\xBF\xDF\xA4\xA4\xA4\xE5\xA8\x74\xB2\xCE\r\n' > "$STAGE/mnt/BIG5.TXT"
 rm -f "$ROOT/demo/meow.jsdos"
 ( cd "$STAGE" && zip -q -r "$ROOT/demo/meow.jsdos" . -x '.*' && zip -q -r "$ROOT/demo/meow.jsdos" .jsdos )
 ls -l "$ROOT/demo/meow.jsdos"

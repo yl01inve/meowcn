@@ -6,20 +6,50 @@
 #include <io.h>
 #include <fcntl.h>
 #include <string.h>
+#include <i86.h>
+#include <dos.h>
 
-static unsigned char zytab[24576];
+/* 完整候選字表約 34 KB；置於獨立的 far 段 (而非 DGROUP)，
+ * 以免近資料段超過 64 KB，也讓常駐佔用可精確控制。 */
+static unsigned char __far *zytab;
 static unsigned short zycount;
 
 int ime_load(const char *path)
 {
     int fd = open(path, O_RDONLY | O_BINARY);
-    int n;
+    unsigned char hdr[6];
+    unsigned seg = 0, paras;
+    long fsize, off, remaining;
+    static unsigned char tmp[2048];
     if (fd < 0) return -1;
-    n = read(fd, zytab, sizeof zytab);
-    close(fd);
-    if (n < 6 || zytab[0] != 'Z' || zytab[1] != 'Y' || zytab[2] != 'T' || zytab[3] != 'B')
+    if (read(fd, hdr, 6) != 6) { close(fd); return -2; }
+    if (hdr[0] != 'Z' || hdr[1] != 'Y' || hdr[2] != 'T' || hdr[3] != 'B') {
+        close(fd);
         return -2;
-    zycount = (unsigned short)(zytab[4] | (zytab[5] << 8));
+    }
+    fsize = lseek(fd, 0L, SEEK_END);
+    if (fsize < 6) { close(fd); return -2; }
+    paras = (unsigned)((fsize + 15L) / 16L);
+    if (_dos_allocmem(paras, &seg) != 0) { close(fd); return -3; }
+    zytab = (unsigned char __far *)MK_FP(seg, 0);
+    lseek(fd, 0L, SEEK_SET);
+    off = 0;
+    remaining = fsize;
+    while (remaining > 0) {
+        int chunk = (remaining > (long)sizeof tmp) ? (int)sizeof tmp
+                                                   : (int)remaining;
+        int got = read(fd, tmp, chunk);
+        int i;
+        unsigned char __far *d;
+        if (got <= 0) break;
+        d = (unsigned char __far *)MK_FP(seg + (unsigned)(off >> 4),
+                                          (unsigned)(off & 0xF));
+        for (i = 0; i < got; i++) d[i] = tmp[i];
+        off += got;
+        remaining -= got;
+    }
+    close(fd);
+    zycount = (unsigned short)(hdr[4] | (hdr[5] << 8));
     return 0;
 }
 
@@ -35,20 +65,27 @@ void ime_reset(ime_t *im)
     im->npre = 0;
     im->tone = 0;
     im->ncand = 0;
+    im->ntotal = 0;
+    im->page = 0;
 }
 
+/* 收集所有符合的候選字，只把「目前頁」放進 im->cand，
+ * 並記錄總數 im->ntotal 供翻頁顯示。
+ * 每頁 IME_PAGE (9) 個；完整候選不再截斷。 */
 static void update_cands(ime_t *im)
 {
-    unsigned char *p = zytab + 6;
+    /* 檔頭為 "ZYTB" + 4-byte little-endian 讀音數 = 8 bytes */
+    unsigned char __far *p = zytab + 8;
     unsigned short i;
-    int nc = 0;
+    int idx = 0, nc = 0;
+    int skip = im->page * IME_PAGE;
     im->ncand = 0;
     for (i = 0; i < zycount; i++) {
-        unsigned char *s = p;               /* 記錄起點 */
+        unsigned char __far *s = p;         /* 記錄起點 */
         unsigned char nsym = s[0];
         unsigned char tone = s[4];
         unsigned char ncand = s[5];
-        unsigned char *cands = s + 6;
+        unsigned char __far *cands = s + 6;
         int ok = 1, k;
         p = cands + ncand * 2;
         if (nsym != (unsigned char)im->npre)
@@ -58,11 +95,30 @@ static void update_cands(ime_t *im)
         if (!ok) continue;
         if (im->tone && tone != (unsigned char)im->tone)
             continue;
-        for (k = 0; k < ncand && nc < 9; k++)
-            im->cand[nc++] = (unsigned short)(cands[k * 2] | (cands[k * 2 + 1] << 8));
-        if (nc >= 9) break;
+        for (k = 0; k < ncand; k++) {
+            if (idx >= skip && nc < IME_PAGE)
+                im->cand[nc++] = (unsigned short)
+                    (cands[k * 2] | (cands[k * 2 + 1] << 8));
+            idx++;
+        }
     }
+    im->ntotal = idx;
     im->ncand = nc;
+}
+
+/* 翻頁；若新頁沒有候選則退回原頁。 */
+static void page_move(ime_t *im, int dir)
+{
+    int old = im->page;
+    int np = old + dir;
+    if (np < 0)
+        return;
+    im->page = np;
+    update_cands(im);
+    if (im->ncand == 0) {
+        im->page = old;
+        update_cands(im);
+    }
 }
 
 int ime_preedit_cells(ime_t *im, unsigned short *out)
@@ -95,6 +151,7 @@ unsigned short ime_key(ime_t *im, int ascii, int scan, int ctrl, int alt)
     if (ascii == 8) {                       /* Backspace: 刪除 preedit */
         if (im->npre > 0) im->npre--;
         else if (im->tone) im->tone = 0;
+        im->page = 0;
         update_cands(im);
         return 0;
     }
@@ -102,9 +159,20 @@ unsigned short ime_key(ime_t *im, int ascii, int scan, int ctrl, int alt)
         ime_reset(im);
         return 0;
     }
-    if (ascii == 0x20) {                    /* 空白: 選第一個 / 否則輸出空白 */
+    if (ascii == 0x20) {                    /* 空白 */
         if (im->ncand > 0) {
-            unsigned short c = im->cand[0];
+            unsigned short c;
+            if (im->tone == 0) {
+                /* 標準注音: 空白鍵 = 一聲；標記後才能用數字選字/翻頁 */
+                im->tone = 1;
+                im->page = 0;
+                update_cands(im);
+                if (im->ncand > 0)
+                    return 0;
+                im->tone = 0;
+                update_cands(im);
+            }
+            c = im->cand[0];
             ime_reset(im);
             return c;
         }
@@ -118,6 +186,15 @@ unsigned short ime_key(ime_t *im, int ascii, int scan, int ctrl, int alt)
             return c;
         }
         return IME_UNHANDLED;
+    }
+    /* 翻頁: 已標聲調且候選字超過一頁時，'=' 下一頁、'-' 上一頁 */
+    if (im->ncand > 0 && im->tone != 0 && ascii == '=') {
+        page_move(im, 1);
+        return 0;
+    }
+    if (im->ncand > 0 && im->tone != 0 && ascii == '-') {
+        page_move(im, -1);
+        return 0;
     }
     /* 已輸入聲調且有候選字時，數字鍵選字 (否則數字仍為注音鍵) */
     if (im->ncand > 0 && im->tone != 0 && ascii >= '1' && ascii <= '9') {
@@ -134,12 +211,14 @@ unsigned short ime_key(ime_t *im, int ascii, int scan, int ctrl, int alt)
         return IME_UNHANDLED;
     if (v >= 101 && v <= 105) {             /* 聲調 */
         im->tone = v - 100;
+        im->page = 0;
         update_cands(im);
         return 0;
     }
     if (v >= 1 && v <= 37) {                /* 注音符號 */
         if (im->npre >= 4) im->npre = 0;
         im->pre[im->npre++] = (unsigned char)v;
+        im->page = 0;
         update_cands(im);
         return 0;
     }

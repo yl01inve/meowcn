@@ -29,14 +29,12 @@ static void mark_all_dirty(void)
 /* 各列配色 */
 static unsigned char row_fg(int r)
 {
-    if (r == 0) return 14;
     if (r == ROW_CAND) return 15;
     if (r == ROW_STATUS) return 0;
     return 15;
 }
 static unsigned char row_bg(int r)
 {
-    if (r == 0) return 1;
     if (r == ROW_CAND) return 5;
     if (r == ROW_STATUS) return 7;
     return 1;
@@ -93,6 +91,50 @@ void scr_putc(unsigned short c)
         scr_newline();
     place(cur_row, cur_col, c);
     cur_col += w;
+}
+
+/* 逐位元組輸出；跨呼叫記住 Big5 lead byte */
+static int lead_pend = -1;
+
+void scr_reset_lead(void)
+{
+    lead_pend = -1;
+}
+
+void scr_put_byte(unsigned char b)
+{
+    if (lead_pend >= 0) {
+        unsigned short code = (unsigned short)((lead_pend << 8) | b);
+        lead_pend = -1;
+        scr_putc(code);
+        return;
+    }
+    if (b >= 0xA1 && b <= 0xF9) {
+        lead_pend = b;
+        return;
+    }
+    switch (b) {
+    case '\r': cur_col = 0; return;
+    case '\n': scr_newline(); return;
+    case 8:    scr_backspace(); return;
+    case 7:    return;                 /* bell: 忽略 */
+    case '\t': {
+        int k;
+        for (k = 0; k < 4; k++) scr_putc(' ');
+        return;
+    }
+    default:
+        if (b >= 0x20)
+            scr_putc(b);
+        return;
+    }
+}
+
+void scr_put_bytes(const unsigned char *p, int n)
+{
+    int i;
+    for (i = 0; i < n; i++)
+        scr_put_byte(p[i]);
 }
 
 void scr_goto(int row, int col)

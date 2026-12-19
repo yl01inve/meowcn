@@ -1,4 +1,4 @@
-Meow CN start. freeCnvKB=547 blockParas=5522
+Meow CN start. freeCnvKB=508 blockParas=5889
 === SELFTEST START ===
 KEY commit ascii 'M'
 KEY commit ascii 'e'
@@ -13,6 +13,7 @@ KEY commit ascii ' '
 KEY commit ascii 'O'
 KEY commit ascii 'K'
 KEY enter
+candidate paging demo (page 2)
 render...
 render done
 grid done

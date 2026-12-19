@@ -7,10 +7,10 @@
 
 | # | 交付項 | 狀態 | 證據 |
 |---|---|---|---|
-| 1 | 可重現建置 `build/meow.exe` | ✅ | `./build.sh` exit 0；`build/meow.exe` 25,226 B |
+| 1 | 可重現建置 `build/meow.exe` | ✅ | `./build.sh` exit 0；`build/meow.exe` 32,236 B |
 | 2 | 無頭 DOS 決定性證明（Big5/ASCII 斷言） | ✅ | `demo/docs/evidence/` |
-| 3 | `demo/meow.jsdos`（`.jsdos/` + `mnt/` + 4 資料檔 + `MEOW.EXE`） | ✅ | 301,168 B，`unzip -l` 9 entries |
-| 4 | `demo/index.html`（js-dos 8.3.3 + 按鈕列） | ✅ | 6 個按鈕全部可注入按鍵 |
+| 3 | `demo/meow.jsdos`（`.jsdos/` + `mnt/` + 4 資料檔 + `MEOW.EXE`） | ✅ | 368,058 B，`unzip -l` 9 entries |
+| 4 | `demo/index.html`（js-dos 8.3.3 + 按鈕列） | ✅ | 7 個按鈕（含洛神賦）全部可注入按鍵 |
 | 5 | puppeteer 無頭按鈕/Framebuffer 驗證 | ✅ | 6/6 changed；`demo/docs/screenshots/` |
 | 6 | `README.md` / `STATUS.md` | ✅ | 本檔與 `README.md` |
 | 7 | 驗證步驟動畫 GIF 嵌入 README 說明章節 | ✅ | `demo/docs/screenshots/meow-demo.gif`；§9 |
@@ -25,16 +25,16 @@ $ bash build.sh
 [meow] 打包 js-dos bundle demo/meow.jsdos ...
 EXIT=0
 
-build/meow.exe   25,226 bytes  sha1=bab514289611a2ffe48aa1ab213550852b7e9fec
-demo/meow.jsdos 301,168 bytes  sha1=153c510b5b5dbf1ab271d22af0974f43f5ae299f
+build/meow.exe   32,236 bytes  sha1=450286e0773d2bf6b40156a2ff3e94b39b433c0f
+demo/meow.jsdos 368,058 bytes  sha1=3847f098e5b16f5ae901cdc0bffd9b90ca51638b
 ```
 
 `demo/meow.jsdos` 內容（`unzip -l`）：
 
 ```
-mnt/MEOW.EXE   25226   mnt/MEOW.FNT 447136
-mnt/ASCII.FNT   4096   mnt/SYM.FNT    1344   mnt/ZHUYIN.TBL 22804
-.jsdos/dosbox.conf (core=dynamic, cycles=max, autoexec: MEOW.EXE -g)
+mnt/MEOW.EXE   32236   mnt/MEOW.FNT 447136
+mnt/ASCII.FNT   4096   mnt/SYM.FNT    1344   mnt/ZHUYIN.TBL 34038
+.jsdos/dosbox.conf (core=dynamic, cycles=max, autoexec: MEOW.EXE + COMMAND.COM)
 .jsdos/jsdos.json  {"version":"8.3.3 (7ddb3e8e0f7752722bcdfbb92f435489)"}
 ```
 
@@ -106,16 +106,17 @@ NODE_PATH=/mnt/disk3/work/21434/temp/w/qemu-work/boottest/node_modules \
   node demo/test/headless_test.js
 ```
 
-結果：**6/6 按鈕都讓 framebuffer hash 改變**（`demo/docs/screenshots/results.json`）。
+結果：**7/7 按鈕都讓 framebuffer hash 改變**（`demo/docs/screenshots/results.json`）。
 
 | 按鈕 | hash before → after | changed |
 |---|---|---|
-| 01 type-demo | 4232641965 → 3768124314 | ✅ |
-| 02 backspace | 3768124314 → 4277856938 | ✅ |
-| 03 enter | 4277856938 → 3768124314 | ✅ |
-| 04 toggle-zh | 3768124314 → 272470262 | ✅ |
-| 05 full-half | 272470262 → 716362672 | ✅ |
-| 06 esc-clear | 716362672 → 608471679 | ✅ |
+| 01 type-demo | 2376696054 → 1982742154 | ✅ |
+| 02 backspace | 3982474289 → 1982742154 | ✅ |
+| 03 enter | 1982742154 → 1208616061 | ✅ |
+| 04 toggle-zh | 1208616061 → 1768792133 | ✅ |
+| 05 full-half | 1768792133 → 1214026471 | ✅ |
+| 06 esc-clear | 1214026471 → 3530083683 | ✅ |
+| 07 luoshen | 3530083683 → 2846649419 | ✅ |
 
 截圖（每個狀態各一張原始 framebuffer `.raw.png` 與全頁 `.page.png`）：
 
@@ -127,6 +128,7 @@ demo/docs/screenshots/03-enter.{raw,page}.png
 demo/docs/screenshots/04-toggle-zh.{raw,page}.png   # 狀態列 英數→中文
 demo/docs/screenshots/05-full-half.{raw,page}.png   # 狀態列 半形→全形
 demo/docs/screenshots/06-esc-clear.{raw,page}.png   # 清空輸入區
+demo/docs/screenshots/07-luoshen.{raw,page}.png     # 黃初三年余朝京師還濟洛川
 demo/docs/screenshots/results.json
 ```
 
@@ -225,3 +227,110 @@ demo/test/headless_test.js \
   * `GET .../demo/docs/screenshots/meow-demo.gif` → 200 `image/gif`，384,414 B。
   * `GET .../README.md` → 200，內容含 `demo/docs/screenshots/meow-demo.gif`。
   * 下載 LIVE GIF 以 PIL 斷言：7 格、每格 duration 3000 ms、`loop=0`。
+
+## 10. 常駐中文系統 (ET3 風格 TSR) — 架構與 A–E 驗證
+
+**新增檔案**：`src/tsr.c`（常駐核心）、`demo/test/dos_resident_test.sh`、
+`demo/test/glyph_match.py`、`data/COMMAND.COM`（FreeDOS FreeCOM，真實 DOS shell）。
+**修改**：`src/meow.c`（預設＝常駐安裝；`/A` 自動示範、`/D` 要求 dump、`/T` 自測）、
+`src/screen.c`（`scr_put_byte/bytes`、Big5 lead 狀態、版面 0–24 文字 + 25/26 候選/狀態列）、
+`src/font.c`（`font_preload` 把 Big5 一級字載入常駐記憶體，常駐後免磁碟 I/O）、
+`src/meow.h`、`build.sh`/`Makefile`（`-zu`）、`demo/bundle/.jsdos/dosbox.conf`。
+
+**攔截的向量**：
+* `INT 21h`（AH=02/06/09/40 BX=1,2）：DOSBox 的 CON 輸出**不經 INT10 IVT**，必須攔 INT21 才能取得 COMMAND.COM 的主控台輸出（ASCII+Big5）。
+* `INT 10h`（AH=00/02/03/09/0A/0E/0F/13）：游標同步與 BIOS 文字 API，維持 mode 12h。
+* `INT 16h`：大千注音輸入法，輪詢 BDA 鍵盤環，於應用程式情境寫 VRAM（安全）。
+* `INT 08h`：計時/自動示範；**不在 IRQ 寫 VRAM**。
+* `INT 2Fh AH=0xB0`：多工服務（AL=0 身分、AL=1 螢幕 dump）。
+
+**IME 如何餵進 DOS 輸入流**：`INT16` 從 BDA 環取鍵 → `tsr_ime_key` 交給 `ime_key`；
+已確定字（Big5/ASCII）推入常駐 `outq`，`INT16 AH=00/10` 逐位元組回傳（lead+trail），
+FreeCOM 行編輯器即收到真實 Big5 位元組；同時 `tsr_log_byte` 寫入 `MEOWLOG.TXT`。
+Ctrl+Space/Shift+Space 在 `tsr_ime_key` 內消耗、切換 `im.mode`/`im.full`。
+
+**關鍵坑**：OpenWatcom 大模型預設假設 `SS==DS`，會用 `ss:` 存取 DGROUP；中斷處理常式
+跑在被中斷行程堆疊上，會讀寫錯記憶體而遺失常駐狀態。必須以 **`-zu`** 編譯。
+
+**A–E 證據**（`demo/test/dos_resident_test.sh` → `demo/docs/evidence/`）：
+| | 內容 | 檔案 |
+|---|---|---|
+| A | 真實 `C:\>` 提示 | `SCR1.TXT` `SCR2.TXT` |
+| B | `echo HELLO` + `DIR` 輸出 | `SCR1.TXT` |
+| C | `type BIG5.TXT` → 小貓中文系統 | `SCR1.TXT` |
+| D | 承諾 Big5 `a470bfdfa4a4a4e5` + 8 格 100% framebuffer glyph-match | `MEOWLOG.TXT` `SCR2.TXT` `SCR2.PPM` `glyph_match.py` |
+| E | 狀態列 英數/半形 → 中文 → 全形 | `SCR1/2/3.TXT` 第 26 列 |
+
+**未解**：js-dos 端僅驗證 DOSBox 行為（瀏覽器按鍵注入沿用既有 §4 機制）；
+真實硬體/其他 DOS 版本（MS-DOS）下的 FreeCOM 行為未測；TSR 常駐佔用約 5774
+paragraphs（含 Big5 一級字 186 KB 常駐），解除常駐（unload）尚未實作。
+
+## 11. 字集擴充至 >=5000 與整篇洛神賦打字驗證
+
+**目標**：讓注音輸入法可選字集 >= 5000（實務上全部可注音的 Big5 字），
+加入候選字翻頁，並以決定性測試「打完」整篇洛神賦（902 字）並逐位元組比對。
+
+### 11.1 結果
+
+* **可選字集：13,097 個相異 Big5 字**（`MEOW.FNT` 共 13,710 CJK 字符；
+  1,306 個讀音；單一讀音最多 **132** 個同音候選；`data/ZHUYIN.TBL` 34,038 B）。
+* 先前 `tools/gen_data.py` 對每個讀音截斷為 9 個候選 (`cands[:9]`)，故只有
+  7,480 字可選、常見字（是/精/經/之/…）埋在候選之外。現改為**保留全部候選**。
+* **另修一個關鍵表頭位移 bug**：`ZHUYIN.TBL` 表頭為 `"ZYTB"` + 4-byte 讀音數
+  （共 8 bytes），但 `src/ime.c` 的 `update_cands()` 由 `zytab + 6` 開始解析，
+  造成整個候選表錯位。已改為 `zytab + 8`；這是洛神賦全篇能 round-trip 的前提。
+* 因完整表約 34 KB，若放在近資料段會使 DGROUP 逼近/超過 64 KB，故 `ime.c`
+  以 `_dos_allocmem()` 將 `zytab` 配置在**獨立 far 段**（`ime_load()`），
+  DGROUP 維持約 31 KB；常駐版本可精確控制傳統記憶體。
+
+### 11.2 候選字翻頁（`src/ime.c`、`src/meow.h`、`src/meow.c`、`src/tsr.c`）
+
+* 數字鍵 **1–9** 選目前頁候選；**`=` 下一頁**、**`-` 上一頁**（已標聲調後）。
+* 候選列右側顯示頁碼 **[頁/總頁]**（例如 `[2/15]`）。
+* 空白鍵：聲調未定時 = 標準注音**一聲**（標記，不直接送出）；已定聲調時選第一個。
+  因此一聲字（ㄇㄠ、ㄓㄨㄥ…）改為「注音鍵 + 空白(一聲) + 數字/空白(選字)」。
+* 既有 TSR 路徑同步更新：`tsr_ime_key()` 的 `Esc` 在中文模式會清空可見輸入區，
+  與 `meow.c` 的 `feed()` 一致（修正 js-dos 常駐 demo 的 Esc 按鈕）。
+
+### 11.3 整篇洛神賦打字測試（決定性）
+
+指令：`bash demo/test/luoshenfu_test.sh` → **PASS (902/902 chars exact)**。
+
+1. `demo/test/luoshenfu_keys.py` 以 pypinyin 對 `luoshenfu_big5.txt` 每個字求
+   Bopomofo，對成大千鍵；在 `ZHUYIN.TBL` 完整候選中定位目標字，輸出含
+   `=` 翻頁的按鍵腳本（本例 3,817 鍵，最大候選 index 58 / 第 7 頁）。
+2. 以新增的 **`MEOW.EXE /F KEYS.BIN OUT.BIN`** 檔案驅動模式（不開視訊）把腳本
+   逐鍵交給**真正的 `ime_key()`**，輸出已確定的 Big5 位元組。
+3. 斷言 `OUT.BIN`（1,804 bytes）== `luoshenfu_big5.txt` 的 Big5 編碼。
+4. 翻頁示範：讀音 `(22,)` tone4 有 132 同音字，選第 2 頁的 #10 奕
+   （按鍵 `U4=2`）→ `PAGEOUT.BIN` == `PAGEOUT` abb3。
+
+證據（`demo/docs/evidence/`）：`OUT.BIN`（1804 B）、`EXPECT.BIN`（1804 B）、
+`FSTATS.TXT`（`keys=3817 committed=902`）、`PAGEOUT.BIN`（abb3）、`PAGEKEY.BIN`。
+
+### 11.4 圖形/按鈕驗證
+
+* `MEOW.EXE -t` 末段加入候選翻頁示範（ㄧˋ，132 同音字，翻到第 2 頁）。
+  `demo/test/dos_selftest.sh` 斷言候選列第 25 列含 `[2/`，實際為
+  `選字:  1:易 2:奕 ... 9:異   [2/15]`，且 row1 仍為 `Meow小貓中文 OK`。
+* `demo/index.html` 新增 **「打字示範：洛神賦」** 按鈕，以真實 js-dos 按鍵
+  送出黃初三年余朝京師還濟洛川（含 `=` 翻頁）；並加入中/英狀態追蹤讓
+  示範按鈕與點擊順序無關。`headless_test.js` 新增 `07-luoshen` 步驟，
+  現在 **7/7 按鈕都改變 framebuffer**（`demo/docs/screenshots/results.json`）。
+
+### 11.5 變更檔案
+
+`tools/gen_data.py`、`src/ime.c`、`src/meow.h`、`src/meow.c`、`src/tsr.c`、
+`demo/index.html`、`demo/test/dos_selftest.sh`、`demo/test/headless_test.js`、
+`README.md`、`STATUS.md`；新增 `demo/test/luoshenfu_keys.py`、
+`demo/test/luoshenfu_test.sh`。資料重建：`data/ZHUYIN.TBL`（34,038 B）、
+`data/MANIFEST.txt`；bundle 重建：`demo/meow.jsdos`（368,058 B）。
+
+### 11.6 未解 / 限制
+
+* 3 個 Big5 CJK 字（兙 U+A259、兡 U+A25D、嗧 U+A25F）pypinyin 回傳「字+˙」
+  無法解析，故不可選（13,710 − 613 標點/符號 − 3 = 13,097）。
+* 一聲改為「空白標記 + 空白/數字選字」是標準注音用法，但與舊的「一個空白
+  直接送出第一個候選」不同；`-t`、TSR demo、js-dos 按鈕皆已同步更新。
+* 常駐路徑的 Backspace 交給 FreeCOM 行編輯器處理，空提示列下不會有視覺變化
+  （headless 測試先在提示列打一個字再按 Backspace 以驗證按鈕）。

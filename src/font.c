@@ -7,6 +7,9 @@
 #include <io.h>
 #include <fcntl.h>
 #include <string.h>
+#include <i86.h>
+#include <dos.h>
+#include <stdio.h>
 
 #define CACHE_N 192
 
@@ -23,6 +26,12 @@ static centry_t cache[CACHE_N];
 static int cjk_fd = -1;
 static unsigned long stamp;
 static unsigned long n_cjk_reads, n_hit, n_miss;
+
+/* 常駐預載 (避免 TSR 跨行程檔案 handle 問題) */
+#define BIG5_LEVEL1_LEAD_MAX 0xC6
+static unsigned cjk_seg;
+static long cjk_pre_bytes;
+static int cjk_preloaded;
 
 static int low_index(int lo)
 {
@@ -58,6 +67,44 @@ int font_open(const char *cjk, const char *asciif, const char *symf)
 void font_close(void)
 {
     if (cjk_fd >= 0) { close(cjk_fd); cjk_fd = -1; }
+}
+
+/* 將 Big5 字型預載到傳統記憶體 (level-1)。成功回傳 0。 */
+int font_preload(long maxbytes)
+{
+    unsigned paras, seg = 0;
+    long off = 0;
+    long remaining;
+    static unsigned char tmp[4096];
+    long total = (long)BIG5_GLYPH_COUNT * CJK_GLYPH_BYTES;
+    if (cjk_fd < 0)
+        return -1;
+    if (maxbytes <= 0 || maxbytes > total)
+        maxbytes = total;
+    paras = (unsigned)((maxbytes + 15L) / 16L);
+    { unsigned __r = _dos_allocmem(paras, &seg);
+      printf("PRELOAD: maxbytes=%ld paras=%u rc=%u seg=%u\n", maxbytes, paras, __r, seg);
+      if (__r != 0) return -2; }
+    lseek(cjk_fd, 0L, SEEK_SET);
+    remaining = maxbytes;
+    while (remaining > 0) {
+        int n = (remaining > (long)sizeof tmp) ? (int)sizeof tmp : (int)remaining;
+        int got = read(cjk_fd, tmp, n);
+        int i;
+        unsigned char __far *d;
+        if (got <= 0)
+            break;
+        d = (unsigned char __far *)MK_FP(seg + (unsigned)(off >> 4), (unsigned)(off & 0xF));
+        for (i = 0; i < got; i++)
+            d[i] = tmp[i];
+        off += got;
+        remaining -= got;
+    }
+    printf("PRELOAD: copied %ld bytes\n", off);
+    cjk_seg = seg;
+    cjk_pre_bytes = maxbytes - remaining;
+    cjk_preloaded = 1;
+    return 0;
 }
 
 static centry_t *cache_get(unsigned short code)
@@ -118,6 +165,19 @@ int font_glyph(unsigned short code, unsigned char *out32)
     if (IS_TONE(code)) {
         int n = SYM_BOPOMOFO_COUNT + ((code & 0xFF) - 1);  /* 37..41 */
         memcpy(out32, sym + n * SYM_GLYPH_BYTES, SYM_GLYPH_BYTES);
+        return 2;
+    }
+    if (cjk_preloaded) {
+        long idx = (long)((code >> 8) - BIG5_LEAD_MIN) * BIG5_LOW_COUNT
+                 + low_index(code & 0xFF);
+        long off = idx * CJK_GLYPH_BYTES;
+        if (idx >= 0 && off + CJK_GLYPH_BYTES <= cjk_pre_bytes) {
+            unsigned char __far *p = (unsigned char __far *)
+                MK_FP(cjk_seg + (unsigned)(off >> 4), off & 0xF);
+            memcpy(out32, p, CJK_GLYPH_BYTES);
+        } else {
+            memset(out32, 0, CJK_GLYPH_BYTES);
+        }
         return 2;
     }
     {

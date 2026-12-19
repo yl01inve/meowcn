@@ -82,6 +82,31 @@ static void draw_status(ime_t *im)
         scr_putc_at(ROW_STATUS, col, cells[k], &col);
 }
 
+static int fmt_dec(char *b, int v)
+{
+    int n = 0;
+    if (v >= 100) b[n++] = (char)('0' + v / 100 % 10);
+    if (v >= 10)  b[n++] = (char)('0' + v / 10 % 10);
+    b[n++] = (char)('0' + v % 10);
+    return n;
+}
+
+/* 候選字超過一頁時顯示 [頁/總頁] */
+static void draw_page_ind(int page, int total)
+{
+    char b[16];
+    int n = 0;
+    if (total <= IME_PAGE)
+        return;
+    b[n++] = '[';
+    n += fmt_dec(b + n, page + 1);
+    b[n++] = '/';
+    n += fmt_dec(b + n, (total + IME_PAGE - 1) / IME_PAGE);
+    b[n++] = ']';
+    b[n] = 0;
+    scr_str(ROW_CAND, 62, b);
+}
+
 static void draw_cands(ime_t *im)
 {
     int col, k;
@@ -99,6 +124,7 @@ static void draw_cands(ime_t *im)
             scr_putc_at(ROW_CAND, col, im->cand[k], &col);
             col++;
         }
+        draw_page_ind(im->page, im->ntotal);
     } else {
         scr_str(ROW_CAND, 0, LBL_ENTRY);
     }
@@ -116,9 +142,8 @@ static void screen_init(ime_t *im)
     video_clear(1);
     scr_clear();
     scr_str(0, 0, LBL_BANNER);
-    scr_str(TEXT_TOP, 0, LBL_PROMPT);
-    cur_row = TEXT_TOP;
-    cur_col = 6;                        /* 跳過 "小貓> " */
+    cur_row = 1;
+    cur_col = 0;
     draw_all(im);
 }
 
@@ -203,14 +228,16 @@ static void selftest(ime_t *im)
     k(im, 'l', 0, 0, 0, 0);
     k(im, '3', 0, 0, 0, 0);
     k(im, ' ', 0x39, 0, 0, 0);
-    /* 貓 = ㄇㄠ˙? no ㄇㄠ (1): a l space */
+    /* 貓 = ㄇㄠ (一聲): a l space(標一聲) space(選字) */
     k(im, 'a', 0, 0, 0, 0);
     k(im, 'l', 0, 0, 0, 0);
     k(im, ' ', 0x39, 0, 0, 0);
-    /* 中 = ㄓㄨㄥ : 5 j / space */
+    k(im, ' ', 0x39, 0, 0, 0);
+    /* 中 = ㄓㄨㄥ (一聲): 5 j / space space */
     k(im, '5', 0, 0, 0, 0);
     k(im, 'j', 0, 0, 0, 0);
     k(im, '/', 0, 0, 0, 0);
+    k(im, ' ', 0x39, 0, 0, 0);
     k(im, ' ', 0x39, 0, 0, 0);
     /* 文 = ㄨㄣˊ : j p 6 space */
     k(im, 'j', 0, 0, 0, 0);
@@ -223,6 +250,12 @@ static void selftest(ime_t *im)
     k(im, 'O', 0, 0, 0, 0);
     k(im, 'K', 0, 0, 0, 0);
     k(im, 0x0D, 0, 0, 0, 0);
+    /* 候選字翻頁示範: ㄧˋ 有 132 個同音字，翻到第 2 頁 (畫面顯示 [2/15]) */
+    k(im, 0x20, 0x39, 1, 0, 0);         /* Ctrl+Space -> 中文 */
+    k(im, 'u', 0, 0, 0, 0);
+    k(im, '4', 0, 0, 0, 0);
+    k(im, '=', 0, 0, 0, 0);
+    meow_log("candidate paging demo (page 2)\n");
     meow_log("render...\n");
     scr_render();
     meow_log("render done\n");
@@ -237,39 +270,102 @@ static void selftest(ime_t *im)
 int main(int argc, char **argv)
 {
     ime_t im;
-    int test = 0, go = 0, i;
+    int test = 0, demo = 0, dump = 0, file = 0, i;
+    char *fin = 0, *fout = 0;
     int rc;
 
     for (i = 1; i < argc; i++)
         if (argv[i][0] == '-' || argv[i][0] == '/') {
             int c = argv[i][1];
             if (c == 't' || c == 'T') test = 1;
-            if (c == 'g' || c == 'G') go = 1;
+            if (c == 'd' || c == 'D') dump = 1;
+            if (c == 'a' || c == 'A') demo = 1;
+            if (c == 'f' || c == 'F') {
+                file = 1;
+                if (i + 1 < argc) fin = argv[++i];
+                if (i + 1 < argc) fout = argv[++i];
+            }
         }
 
-    logfd = open("MEOWLOG.TXT", O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0);
-
-    rc = font_open("MEOW.FNT", "ASCII.FNT", "SYM.FNT");
-    if (rc != 0) {
-        meow_logf("font_open failed rc=%d\n", rc);
-        printf("MEOW: cannot open font files (rc=%d)\n", rc);
-        if (logfd >= 0) close(logfd);
-        return 1;
-    }
-    rc = ime_load("ZHUYIN.TBL");
-    if (rc != 0) {
-        meow_logf("ime_load failed rc=%d\n", rc);
-        printf("MEOW: cannot open ZHUYIN.TBL (rc=%d)\n", rc);
-        if (logfd >= 0) close(logfd);
-        return 1;
+    /* 外部工具：要求常駐 dump 畫面並離開 */
+    if (dump) {
+        tsr_multiplex(1);
+        printf("MEOW: dump requested.\n");
+        return 0;
     }
 
-    ime_init(&im);
-
-    meow_logf("Meow CN start. freeCnvKB=%u blockParas=%u\n",
-              largest_free_kb(), my_block_paras());
+    /* 檔案驅動模式: 讀取按鍵腳本，經由真正的 ime_key 產生 Big5 位元組。
+     * 不開視訊，適合大量/決定性測試 (例如整篇洛神賦)。          */
+    if (file) {
+        int infd, outfd;
+        unsigned char kb;
+        unsigned long nkeys = 0, nchars = 0;
+        if (!fin || !fout) {
+            printf("usage: MEOW /F KEYS.BIN OUT.BIN\n");
+            return 1;
+        }
+        rc = ime_load("ZHUYIN.TBL");
+        if (rc != 0) {
+            printf("MEOW: cannot open ZHUYIN.TBL (rc=%d)\n", rc);
+            return 1;
+        }
+        ime_init(&im);
+        im.mode = IME_ZH;            /* 檔案驅動: 直接以中文模式解讀大千鍵 */
+        infd = open(fin, O_RDONLY | O_BINARY);
+        if (infd < 0) {
+            printf("MEOW: cannot open %s\n", fin);
+            return 1;
+        }
+        outfd = open(fout, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0);
+        if (outfd < 0) {
+            close(infd);
+            printf("MEOW: cannot create %s\n", fout);
+            return 1;
+        }
+        for (;;) {
+            unsigned short r;
+            if (read(infd, &kb, 1) != 1)
+                break;
+            nkeys++;
+            r = ime_key(&im, kb, 0, 0, 0);
+            if (r != IME_UNHANDLED && r != 0) {
+                unsigned char ob[2];
+                if (r < 0x80) {
+                    ob[0] = (unsigned char)r;
+                    write(outfd, ob, 1);
+                } else {
+                    ob[0] = (unsigned char)(r >> 8);
+                    ob[1] = (unsigned char)(r & 0xFF);
+                    write(outfd, ob, 2);
+                }
+                nchars++;
+            }
+        }
+        close(infd);
+        close(outfd);
+        printf("MEOW /F: keys=%lu committed=%lu\n", nkeys, nchars);
+        return 0;
+    }
 
     if (test) {
+        logfd = open("MEOWLOG.TXT", O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0);
+        rc = font_open("MEOW.FNT", "ASCII.FNT", "SYM.FNT");
+        if (rc != 0) {
+            meow_logf("font_open failed rc=%d\n", rc);
+            printf("MEOW: cannot open font files (rc=%d)\n", rc);
+            if (logfd >= 0) close(logfd);
+            return 1;
+        }
+        rc = ime_load("ZHUYIN.TBL");
+        if (rc != 0) {
+            meow_logf("ime_load failed rc=%d\n", rc);
+            printf("MEOW: cannot open ZHUYIN.TBL (rc=%d)\n", rc);
+            if (logfd >= 0) close(logfd);
+            return 1;
+        }
+        ime_init(&im);
+        meow_logf("Meow CN start. freeCnvKB=%u blockParas=%u\n",
+                  largest_free_kb(), my_block_paras());
         printf("Meow CN self-test\n");
         screen_init(&im);
         selftest(&im);
@@ -280,36 +376,6 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    printf("\n  ============================================\n");
-    printf("   Meow CN  -  kitten Chinese DOS system\n");
-    printf("   ET3-like Chinese environment  (GPL-3.0)\n");
-    printf("  ============================================\n\n");
-    printf("   conventional memory free : %u KB\n", largest_free_kb());
-    printf("   resident block           : %lu bytes\n", (unsigned long)my_block_paras() * 16);
-    printf("\n   Ctrl+Space = Chinese/English   Shift+Space = half/full\n");
-    printf("   Alt+X = quit\n\n");
-    if (!go) {
-        union REGS r;
-        printf("   Press any key to enter the graphic Chinese screen...\n");
-        r.h.ah = 0x00;
-        int86(0x16, &r, &r);
-    }
-
-    screen_init(&im);
-    for (;;) {
-        int a, s, c, al, sh;
-        scr_render();
-        read_key(&a, &s, &c, &al, &sh);
-        if (feed(&im, a, s, c, al, sh))
-            break;
-    }
-    scr_render();
-    video_snapshot_ppm("MEOW.PPM");
-    scr_dump_txt("MEOW.TXT");
-    video_done();
-    font_close();
-    printf("\n   Meow CN quit. conventional memory free : %u KB\n",
-           largest_free_kb());
-    if (logfd >= 0) close(logfd);
-    return 0;
+    /* 預設：以常駐中文系統方式安裝 (回到真正的 DOS 提示字元) */
+    return tsr_install(demo);
 }

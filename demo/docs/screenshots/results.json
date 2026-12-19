@@ -1,48 +1,63 @@
 {
-  "passed": 6,
-  "total": 6,
+  "url": "http://127.0.0.1:36927/index.html",
+  "passed": 8,
+  "total": 8,
   "results": [
     {
-      "name": "01-type-demo",
-      "selector": "#btn-demo",
+      "name": "01-type-echo",
+      "selector": "#btn-echo",
       "changed": true,
-      "hashBefore": 4232641965,
-      "hashAfter": 3768124314
+      "hashBefore": 2376696054,
+      "hashAfter": 3288100883
     },
     {
-      "name": "02-backspace",
-      "selector": "#btn-backspace",
+      "name": "02-type-big5",
+      "selector": "#btn-big5",
       "changed": true,
-      "hashBefore": 3768124314,
-      "hashAfter": 4277856938
+      "hashBefore": 3288100883,
+      "hashAfter": 2447391895
     },
     {
-      "name": "03-enter",
-      "selector": "#btn-enter",
+      "name": "03-luoshen",
+      "selector": "#btn-luoshen",
       "changed": true,
-      "hashBefore": 4277856938,
-      "hashAfter": 3768124314
+      "hashBefore": 2447391895,
+      "hashAfter": 3949389975
     },
     {
       "name": "04-toggle-zh",
       "selector": "#btn-toggle",
       "changed": true,
-      "hashBefore": 3768124314,
-      "hashAfter": 272470262
+      "hashBefore": 3949389975,
+      "hashAfter": 1699709983
     },
     {
       "name": "05-full-half",
       "selector": "#btn-fullhalf",
       "changed": true,
-      "hashBefore": 272470262,
-      "hashAfter": 716362672
+      "hashBefore": 1699709983,
+      "hashAfter": 334729965
     },
     {
-      "name": "06-esc-clear",
+      "name": "06-enter",
+      "selector": "#btn-enter",
+      "changed": true,
+      "hashBefore": 334729965,
+      "hashAfter": 2220215210
+    },
+    {
+      "name": "07-backspace",
+      "selector": "#btn-backspace",
+      "changed": true,
+      "hashBefore": 3431005257,
+      "hashAfter": 978496102
+    },
+    {
+      "name": "08-esc",
       "selector": "#btn-esc",
       "changed": true,
-      "hashBefore": 716362672,
-      "hashAfter": 608471679
+      "hashBefore": 978496102,
+      "hashAfter": 3530083683
     }
   ]
 }

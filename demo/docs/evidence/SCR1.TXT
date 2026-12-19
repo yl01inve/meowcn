@@ -1,0 +1,30 @@
+                                                                                
+C:\>echo HELLO                                                                  
+HELLO                                                                           
+                                                                                
+C:\>dir                                                                         
+ Volume in drive C is C_DRIVE                                                   
+ Directory of C:\                                                               
+                                                                                
+.                    <DIR>  12-19-26 12:21p                                     
+..                   <DIR>  12-19-26 12:21p                                     
+ASCII    FNT         4,096  12-19-26 12:21p                                     
+BIG5     TXT            12  12-19-26 12:21p                                     
+COMMAND  COM        66,090  12-19-26 12:21p                                     
+DOSBOX   LOG           194  12-19-26 12:21p                                     
+DOSBOX~1 CON           344  12-19-26 12:21p                                     
+MEOW     EXE        32,236  12-19-26 12:21p                                     
+MEOW     FNT       447,136  12-19-26 12:21p                                     
+SYM      FNT         1,344  12-19-26 12:21p                                     
+ZHUYIN   TBL        34,038  12-19-26 12:21p                                     
+         9 file(s)        585,490 bytes                                         
+         2 dir(s)     262,111,744 bytes free                                    
+                                                                                
+C:\>type BIG5.TXT                                                               
+窟いゅ╰参                                                                    
+C:\>                                                                            
+龄猔┪璣计,  Ctrl+Space ち传, Alt+X 瞒秨                                  
+窟いゅ 璣计      Ctrl+Space=い璣                                          
+                                                                                
+                                                                                
+                                                                                

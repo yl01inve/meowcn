@@ -25,13 +25,15 @@ FONT_PATH = "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"
 
 # (file stem, caption shown on the band)
 STEPS = [
-    ("00-boot", "00 開機 boot：橫幅與提示符"),
-    ("01-type-demo", "01 打字示範：小貓中文 → Meow小貓中文 OK"),
-    ("02-backspace", "02 Backspace：刪除游標前字元"),
-    ("03-enter", "03 Enter：換行、游標下移"),
+    ("00-boot", "00 開機：常駐安裝後回到真正的 C:\\> 提示字元"),
+    ("01-type-echo", "01 輸入：echo 小貓中文 → 輸出 小貓中文"),
+    ("02-type-big5", "02 type BIG5.TXT → 輸出 小貓中文系統"),
+    ("03-luoshen", "03 洛神賦節錄 → 黃初三年余朝京師還濟洛川"),
     ("04-toggle-zh", "04 中/英切換：狀態列 英數 ↔ 中文"),
     ("05-full-half", "05 全/半形：狀態列 半形 ↔ 全形"),
-    ("06-esc-clear", "06 Esc 清除：清空輸入區、保留橫幅"),
+    ("06-enter", "06 Enter：換行、游標下移"),
+    ("07-backspace", "07 Backspace：刪除游標前字元"),
+    ("08-esc", "08 Esc：清空輸入區（回到常駐常態）"),
 ]
 
 

@@ -1,0 +1,1 @@
+echo HELLOdirtype BIG5.TXTecho ¤p¿ß¤¤¤å

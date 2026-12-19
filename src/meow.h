@@ -11,12 +11,12 @@
 #define SCR_COLS 80              /* 半形格子數 (8 dots each)   */
 #define SCR_ROWS 30              /* 16 dots each               */
 
-/* 文字區 (可捲動) */
-#define TEXT_TOP 1
-#define TEXT_BOT 27
+/* 文字區 (可捲動)；DOS 認為只有 25 列 (0..24) */
+#define TEXT_TOP 0
+#define TEXT_BOT 24
 /* 候選字列 / 狀態列 */
-#define ROW_CAND 28
-#define ROW_STATUS 29
+#define ROW_CAND 25
+#define ROW_STATUS 26
 
 /* ---- 儲存格編碼 (unsigned short) -------------------------------------- */
 /* 0x0000-0x007F : ASCII
@@ -50,6 +50,7 @@ unsigned char video_pal_b(int i);
 
 /* ---- font.c ------------------------------------------------------------ */
 int  font_open(const char *cjk, const char *ascii, const char *sym);
+int  font_preload(long maxbytes);
 void font_close(void);
 /* 取得字型點陣，回傳 bytes-per-row (1=半形, 2=全形) */
 int  font_glyph(unsigned short code, unsigned char *out32);
@@ -59,6 +60,9 @@ void font_stats(unsigned long *cjk_reads, unsigned long *cache_hits,
 /* ---- screen.c ---------------------------------------------------------- */
 void scr_clear(void);
 void scr_putc(unsigned short c);
+void scr_put_byte(unsigned char b);         /* 逐位元組輸出 (含 Big5 lead 狀態) */
+void scr_put_bytes(const unsigned char *p, int n);
+void scr_reset_lead(void);
 void scr_putb(const char *big5z);           /* 直接輸出 Big5/ASCII 字串 */
 void scr_str(int row, int col, const char *big5z);  /* 絕對位置 */
 void scr_putc_at(int row, int col, unsigned short c, int *newcol);
@@ -76,14 +80,18 @@ extern int cur_row, cur_col;
 #define IME_EN 0
 #define IME_ZH 1
 
+#define IME_PAGE 9                /* 每頁候選字數                */
+
 typedef struct {
     int mode;                 /* IME_EN / IME_ZH            */
     int full;                 /* 全形                        */
     unsigned short pre[8];    /* preedit (symbol/tone codes)*/
     int npre;                 /* 0..8                        */
     int tone;                 /* 0=none, 1..5                */
-    unsigned short cand[9];   /* 候選 (Big5 codes)           */
-    int ncand;
+    unsigned short cand[IME_PAGE]; /* 本頁候選 (Big5 codes)  */
+    int ncand;                /* 本頁候選數 (0..9)           */
+    int ntotal;               /* 符合的候選總數              */
+    int page;                 /* 目前頁 (0-based)            */
 } ime_t;
 
 int  ime_load(const char *path);
@@ -97,5 +105,12 @@ int  ime_preedit_cells(ime_t *im, unsigned short *out);
 /* ---- meow.c ------------------------------------------------------------ */
 void meow_log(const char *s);
 void meow_logf(const char *fmt, ...);
+
+/* ---- tsr.c ------------------------------------------------------------- */
+int  tsr_install(int demo);         /* 常駐安裝；成功不回傳       */
+void tsr_multiplex(int al);         /* 外部呼叫常駐服務 (dump 等) */
+void tsr_render(void);              /* 重畫虛擬主控台 + 狀態列     */
+int  tsr_ime_key(int ascii, int scan, int ctrl, int alt, int shift);
+void tsr_log_byte(unsigned char b);
 
 #endif

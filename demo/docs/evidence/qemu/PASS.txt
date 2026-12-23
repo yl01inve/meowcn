@@ -1,7 +1,0 @@
-QEMU + FreeDOS verification (qemu-system-i386, -accel tcg)
-Test A  QEMU-FREEDOS MULAN: PASS (392/392 chars incl. punctuation, 784 bytes exact)
-        EXPECT.BIN sha1 bd9b997dae8c2c36868d95d85de572101281dfa0
-        OUT.BIN    sha1 bd9b997dae8c2c36868d95d85de572101281dfa0
-Test B  QEMU-FREEDOS RESIDENT: PASS (SCR1.TXT contains Big5 A470 BFDF A4A4 A4E5 = 小貓中文)
-        screendump evidence/qemu/scr.ppm (and scr.png if Pillow was available)
-Note    FreeDOS boots from A: and the resident shell shows a real B:\> prompt.

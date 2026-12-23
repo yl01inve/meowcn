@@ -1,8 +1,0 @@
-freeCnvKB_before=531
-xms_present=0 xms_freeKB=0
-font_mode=CONV xms_handle=0 font_bytes=190912
-freeCnvKB_after_font=345
-zytab_paras=2128
-freeCnvKB_after_tbl=312
-blockParas=5997
-conv_font_paras=11932

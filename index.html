@@ -29,25 +29,26 @@
 <main>
   <h1>小貓中文<span class="meow">系統</span> · Meow CN</h1>
   <p class="lead">
-    一個 16-bit DOS 的 ET3（倚天）風格中文環境，內建大千鍵盤注音輸入法，
-    以 OpenWatcom v2 編譯，並附帶可用瀏覽器直接玩的 js-dos 8.3.3 demo。
+    16-bit DOS 的 ET3（倚天）風格常駐中文系統：注音、倉頡、簡易輸入法，
+    支援 DOSBox 與 FreeDOS，並附可用瀏覽器執行的 js-dos demo。
   </p>
 
   <div class="links">
     <a class="card" href="demo/">
       <span class="t">▶ 啟動 demo / 開按鈕驗證</span>
-      <span class="d">js-dos 8.3.3 · 按鈕：打字示範、中/英、全/半形、Enter、Backspace、Esc</span>
+      <span class="d">js-dos 8.3.3 · 按鈕：注音與倉頡打字示範、中/英、全/半形</span>
     </a>
     <a class="card" href="README.md">
       <span class="t">📄 README.md</span>
-      <span class="d">建置、目錄結構、按鍵注入機制與無頭驗證說明</span>
+      <span class="d">用法、按鍵、建置與測試說明</span>
     </a>
   </div>
 
   <ul>
-    <li>顯示：VGA <code>640x480x16</code>（mode 12h），自繪半形 / 全形字型</li>
-    <li>輸入法：大千注音（37 注音 + 5 聲調），含同音候選字選單</li>
-    <li>系統列：中/英、全/半形、候選字；<code>Ctrl+Space</code> 中/英、<code>Alt+X</code> 離開</li>
+    <li>顯示：虛擬文字模式，DOS 文字程式（含直接寫屏）皆可顯示 Big5 中文</li>
+    <li>輸入法：注音（大千／倚天鍵盤）、倉頡三代、簡易、內碼、符號表、聯想詞</li>
+    <li>記憶體：常駐於 UMB，字型與碼表放 XMS</li>
+    <li><code>Ctrl+Space</code> 中/英、<code>Shift+Space</code> 全/半形、<code>Ctrl+Alt+1..5</code> 換輸入法</li>
   </ul>
 
   <footer>GPL-3.0-or-later · 字型由 GNU Unifont 產生</footer>

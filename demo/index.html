@@ -37,11 +37,9 @@
 <div id="app">
   <header>
     <span id="badge">ci: <span id="cistate">未連線</span></span>
-    <h1>小貓中文系統 (Meow CN) — ET3 風格中文環境 + 大千注音</h1>
-    <p>本頁載入 <b>常駐中文系統</b>（ET3 風格 TSR）：<code>MEOW.EXE</code> 常駐安裝後回到
-       真實的 <code>COMMAND.COM</code>，停在真正的 <code>C:\&gt;</code> 提示字元。下方按鈕透過
-       js-dos <code>CommandInterface.sendKeyEvent()</code> 把按鍵送進 <b>真實 DOS 提示列</b>。
-       中/英 <b>Ctrl+Space</b>；全/半形 <b>Shift+Space</b>。</p>
+    <h1>小貓中文系統 (Meow CN) — ET3 風格中文系統：注音 / 倉頡 / 簡易</h1>
+    <p>常駐程式 <code>MEOW.COM</code> 安裝後停在 <code>C:\&gt;</code>。下方按鈕把按鍵送進 DOS。
+       <b>Ctrl+Space</b> 中/英、<b>Shift+Space</b> 全/半形、<b>Ctrl+Alt+1..5</b> 切換輸入法。</p>
   </header>
 
   <div id="dos"></div>
@@ -52,10 +50,11 @@
     <button id="btn-big5"       data-key="type">type BIG5.TXT<span class="k">顯示 小貓中文系統</span></button>
     <button id="btn-luoshen"    data-key="luoshen">洛神賦節錄<span class="k">echo 黃初三年余朝京師…</span></button>
     <button id="btn-mulan"      data-key="mulan">木蘭詩節錄<span class="k">唧唧復唧唧，木蘭當戶織。</span></button>
+    <button id="btn-cangjie"    data-key="cangjie">倉頡：echo 中明<span class="k">Ctrl+Alt+2</span></button>
     <button id="btn-fullhalf"   data-key="Shift+Space">全/半形<span class="k">Shift+Space</span></button>
     <button id="btn-enter"      data-key="Enter">Enter<span class="k">換行</span></button>
     <button id="btn-backspace"  data-key="Backspace">Backspace<span class="k">倒退</span></button>
-    <button id="btn-esc"        data-key="Escape">Esc<span class="k">清除輸入區</span></button>
+    <button id="btn-esc"        data-key="Escape">Esc<span class="k">清除指令列</span></button>
   </div>
 
   <div id="log">Meow CN button demo. Waiting for js-dos CommandInterface…</div>
@@ -79,7 +78,7 @@
  * ----------------------------------------------------------------------- */
 const KEY = {
   ESC: 256, ENTER: 257, BACKSPACE: 259, SPACE: 32,
-  CTRL: 341, SHIFT: 340,
+  CTRL: 341, SHIFT: 340, ALT: 342,
   M: 77, E: 69, O: 79, W: 87, K: 75,
   V: 86, U: 85, L: 76, THREE: 51,
   A: 65, FIVE: 53, J: 74, SLASH: 47, P: 80, SIX: 54,
@@ -144,39 +143,27 @@ async function typeAscii(s, gap) {
   }
 }
 
-/* Button 輸入：echo 小貓中文.
- * At the real C:\> prompt we first type the command word in 英數 mode, then
- * Ctrl+Space into 中文, type the 大千注音 keys, then Enter.  FreeCOM echoes
- * the command and prints 小貓中文.  一聲 uses the space bar as the tone mark,
- * so 貓/中 need two spaces (first marks 一聲, second selects the candidate). */
-async function typeEchoSmallCat() {
+/* 共用: 英數打指令 -> Ctrl+Space 進中文 (注音) -> 打按鍵腳本 -> Enter。
+ * 腳本由 tests/run.py 的 type_zhuyin() 產生 (依詞頻排序選字)。 */
+function keyCodeFor(ch) {
+  if (ch === " ") return KEY.SPACE;
+  return ch.toUpperCase().charCodeAt(0);
+}
+async function echoChinese(keys, label) {
   const ci = getCi(); if (!ci) return;
   await setZh(ci, false);
-  log("輸入：echo 小貓中文 …");
+  log("echo " + label + " …");
   await typeAscii("echo ");
-  log("Ctrl+Space -> 中文，開始注音輸入");
   await setZh(ci, true);
-  log("小 (v u l 3 SP)");
-  for (const c of [KEY.V, KEY.U, KEY.L, KEY.THREE]) await tap(ci, c);
-  await tap(ci, KEY.SPACE);
-  log("貓 (a l SP SP, 一聲)");
-  for (const c of [KEY.A, KEY.L]) await tap(ci, c);
-  await tap(ci, KEY.SPACE);
-  await tap(ci, KEY.SPACE);
-  log("中 (5 j / SP SP, 一聲)");
-  for (const c of [KEY.FIVE, KEY.J, KEY.SLASH]) await tap(ci, c);
-  await tap(ci, KEY.SPACE);
-  await tap(ci, KEY.SPACE);
-  log("文 (j p 6 SP)");
-  for (const c of [KEY.J, KEY.P, KEY.SIX]) await tap(ci, c);
-  await tap(ci, KEY.SPACE);
+  for (const ch of keys) await tap(ci, keyCodeFor(ch), 120);
   await setZh(ci, false);
   await tap(ci, KEY.ENTER);
-  log("完成：真實提示列應顯示 echo 小貓中文，輸出 小貓中文");
+  log("完成：畫面應出現「" + label + "」");
 }
+const typeEchoSmallCat = () => echoChinese("VUL31AL 15J/ 1JP61", "小貓中文");
 
 /* Button type BIG5.TXT: 在真實提示列打 DOS 的 type 命令，
- * 由常駐 INT21 攔截輸出並以全形字顯示 小貓中文系統。 */
+ * 畫面由常駐程式以中文字型顯示 小貓中文系統。 */
 async function typeBig5File() {
   const ci = getCi(); if (!ci) return;
   await setZh(ci, false);
@@ -186,38 +173,33 @@ async function typeBig5File() {
   log("完成：cwd 的 BIG5.TXT 應顯示為「小貓中文系統」");
 }
 
-/* 在真實提示列輸入 echo + 洛神賦前 12 字（黃初三年余朝京師還濟洛川），
- * 含 '=' 候選翻頁；Enter 後由 FreeCOM 回顯整句。 */
-const LUOSHEN_KEYS = "CJ;67TJ 2N0 1SU061M62TL63RU/ 1G 7C963RU4==3XJI41TJ0 1";
-function keyCodeFor(ch) {
-  if (ch === " ") return KEY.SPACE;
-  return ch.toUpperCase().charCodeAt(0);
-}
-async function typeLuoshenExcerpt() {
-  const ci = getCi(); if (!ci) return;
-  await setZh(ci, false);
-  log("洛神賦節錄：echo 黃初三年余朝京師還濟洛川（含候選翻頁）…");
-  await typeAscii("echo ");
-  await setZh(ci, true);
-  for (const ch of LUOSHEN_KEYS) await tap(ci, keyCodeFor(ch), 120);
-  await setZh(ci, false);
-  await tap(ci, KEY.ENTER);
-  log("完成：畫面應出現「黃初三年余朝京師還濟洛川」");
-}
+const typeLuoshenExcerpt = () =>
+  echoChinese("CJ;61TJ 2N0 1SU061VM63TL61RU/ 4G 1C961RU36XJI43TJ0 2", "黃初三年余朝京師還濟洛川");
+const typeMulanExcerpt = () =>
+  echoChinese("RU ===3RU ===3Z.41RU ===3RU ===3`,AJ42X0612; 1CJ425 4`.", "唧唧復唧唧，木蘭當戶織。");
 
-/* 在真實提示列輸入 echo + 木蘭詩首句（唧唧復唧唧，木蘭當戶織。），
- * 示範全形標點前導鍵 ` + ,/.（見 src/ime.c punct_lookup）。 */
-const MULAN_KEYS = "RU 4RU 4ZJ4=4RU 4RU 4`,AJ41X06=22; 1CJ425 =9`.";
-async function typeMulanExcerpt() {
+/* 倉頡: Ctrl+Alt+2 切倉頡，打「中明」，再 Ctrl+Alt+1 回注音 */
+async function typeCangjie() {
   const ci = getCi(); if (!ci) return;
   await setZh(ci, false);
-  log("木蘭詩節錄：echo 唧唧復唧唧，木蘭當戶織。（全形標點）…");
   await typeAscii("echo ");
   await setZh(ci, true);
-  for (const ch of MULAN_KEYS) await tap(ci, keyCodeFor(ch), 120);
+  await ctrlAlt(ci, "2");
+  log("倉頡: 中 = l, 明 = ab");
+  for (const ch of "L AB ") await tap(ci, keyCodeFor(ch), 250);
+  await ctrlAlt(ci, "1");
   await setZh(ci, false);
   await tap(ci, KEY.ENTER);
-  log("完成：畫面應出現「唧唧復唧唧，木蘭當戶織。」");
+  log("完成：畫面應出現「中明」");
+}
+async function ctrlAlt(ci, digit) {
+  ci.sendKeyEvent(KEY.CTRL, true);
+  ci.sendKeyEvent(KEY.ALT, true);
+  await sleep(50);
+  await tap(ci, digit.charCodeAt(0), 50);
+  ci.sendKeyEvent(KEY.ALT, false);
+  ci.sendKeyEvent(KEY.CTRL, false);
+  await sleep(300);
 }
 
 const handlers = {
@@ -226,10 +208,11 @@ const handlers = {
   "btn-big5":      async ()   => { await typeBig5File(); },
   "btn-luoshen":   async ()   => { await typeLuoshenExcerpt(); },
   "btn-mulan":     async ()   => { await typeMulanExcerpt(); },
+  "btn-cangjie":   async ()   => { await typeCangjie(); },
   "btn-fullhalf":  async (ci) => { log("全/半形 (Shift+Space)"); await chord(ci, KEY.SHIFT, KEY.SPACE); },
   "btn-enter":     async (ci) => { log("Enter"); await tap(ci, KEY.ENTER); },
   "btn-backspace": async (ci) => { log("Backspace"); await tap(ci, KEY.BACKSPACE); },
-  "btn-esc":       async (ci) => { log("Esc 清除輸入區"); await setZh(ci, true); await tap(ci, KEY.ESC); },
+  "btn-esc":       async (ci) => { log("Esc 清除指令列"); await tap(ci, KEY.ESC); },
 };
 
 const barButtons = Array.prototype.slice.call(document.querySelectorAll("#bar button"));
@@ -272,7 +255,7 @@ props.setAutoStart(true);
 
 /* expose for the headless test */
 window.meow = { KEY, tap, chord, setZh, typeAscii, typeEchoSmallCat, typeBig5File,
-                typeLuoshenExcerpt, typeMulanExcerpt, log, isBusy: () => busy };
+                typeLuoshenExcerpt, typeMulanExcerpt, typeCangjie, log, isBusy: () => busy };
 </script>
 </body>
 </html>

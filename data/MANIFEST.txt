@@ -1,4 +1,0 @@
-MEOW.FNT       447136 bytes  sha1=5187dcf47f3e3dc28177fde56ea181149f044410
-ASCII.FNT        4096 bytes  sha1=527fde1bda5b66e04e8522a7a927b39d7174331f
-SYM.FNT          1344 bytes  sha1=8bc531d39deb2a8e6fc7225792f0d27e6c9e4cd3
-ZHUYIN.TBL      34038 bytes  sha1=47f32714fc7bb395a1b4a95d47b2e552d2f462ac
